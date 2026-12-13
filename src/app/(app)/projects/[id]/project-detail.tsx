@@ -46,6 +46,7 @@ import { StatusBadge } from "@/components/projects/status-badge";
 import { ProjectFields } from "@/components/projects/project-fields";
 import { OpenStudioButton, STUDIO_CONTENT_TYPES } from "@/components/webtoon/open-studio-button";
 import { SourceBanner } from "@/components/content/studio-shell";
+import { AiReviewPanel } from "@/components/review/ai-review";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: Date } | { kind: "error"; message: string };
 
@@ -229,6 +230,7 @@ export function ProjectDetail() {
         </Card>
 
         <div className="flex flex-col gap-6">
+          {!project.deleted && <AiReviewPanel project={project} />}
           {canReview && !project.deleted && <ReviewPanel project={project} />}
 
           <Card>
@@ -415,7 +417,7 @@ function ReviewPanel({ project }: { project: Project }) {
     <Card>
       <CardHeader>
         <CardTitle>검토 및 승인</CardTitle>
-        <CardDescription>검토 의견을 남기고 상태를 변경합니다. AI 자동 검토는 4단계에서 제공됩니다.</CardDescription>
+        <CardDescription>검토 의견을 남기고 상태를 변경합니다. AI 검토 결과는 참고용이며 승인 여부는 담당자가 결정합니다.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} placeholder="검토 의견" aria-label="검토 의견" />

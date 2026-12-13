@@ -59,6 +59,13 @@ service firebase.storage {
       allow delete: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager']);
     }
 
+    // 4단계 안전보건 정보 첨부(재해사례 사고경위서·수집 자료): 제작자 이상 등록, 삭제는 관리자
+    match /orgs/{orgId}/knowledge/{path=**} {
+      allow read: if inOrg(orgId);
+      allow create, update: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager', 'creator']) && (isImage() || isDocument());
+      allow delete: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager']);
+    }
+
     // 캐릭터·배경·이미지 라이브러리 자산
     match /orgs/{orgId}/assets/{path=**} {
       allow read: if inOrg(orgId);

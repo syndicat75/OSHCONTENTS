@@ -346,3 +346,75 @@ describe("3단계: 콘텐츠·템플릿·원소스", () => {
     await assertFails(updateDoc(doc(db("creator2"), "projects", "p-poster"), { "sourceRef.version": 3 }));
   });
 });
+
+describe("4단계: 안전보건 정보·기획·검토", () => {
+  const src = (status = "unverified") => ({ org: "moel", orgName: "고용노동부", url: "https://www.moel.go.kr/x", publishedAt: "", effectiveAt: "", collectedAt: "2026-12-01", lastVerifiedAt: "", status, verifiedBy: "", verifyNote: "" });
+  const caseDoc = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+    orgId: ORG, ownerId, title: "끼임 사고", overview: "개요", anonymized: true, attachments: [], fieldStates: {}, tags: [], deleted: false, source: src(), ...extra,
+  });
+  const law = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+    orgId: ORG, ownerId, lawName: "산업안전보건법", article: "제38조", text: "원문", obligation: "mandatory", revisions: [], tags: [], deleted: false, source: src(), ...extra,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const a = ctx.firestore();
+      await setDoc(doc(a, "accidentCases", "c1"), caseDoc("creator"));
+      await setDoc(doc(a, "legalReferences", "l1"), law("creator", { source: src("verified") }));
+      await setDoc(doc(a, "collectedItems", "i1"), { orgId: ORG, title: "보도자료", url: "https://www.moel.go.kr/1", status: "new", convertedTo: null });
+      await setDoc(doc(a, "infoSources", "s1"), { orgId: ORG, ownerId: "creator", kind: "rss", name: "노동부", url: "https://www.moel.go.kr/rss", deleted: false, lastResult: null, lastCollectedAt: null });
+      await setDoc(doc(a, "reviewRecords", "r1"), { orgId: ORG, projectId: "p-creator", overall: "check", items: [], decisions: {} });
+      await setDoc(doc(a, "contentPlans", "pl1"), { orgId: ORG, ownerId: "creator", status: "draft", deleted: false });
+    });
+  });
+
+  it("재해사례: 제작자 생성·읽기, 뷰어·외부 조직 차단, 제목·출처 필수", async () => {
+    await assertSucceeds(setDoc(doc(db("creator2"), "accidentCases", "c2"), caseDoc("creator2")));
+    await assertFails(setDoc(doc(db("viewer"), "accidentCases", "c3"), caseDoc("viewer")));
+    await assertFails(setDoc(doc(db("creator"), "accidentCases", "c4"), caseDoc("creator", { title: "" })));
+    await assertFails(setDoc(doc(db("creator"), "accidentCases", "c5"), caseDoc("creator", { source: { ...src(), status: "fake" } })));
+    await assertSucceeds(getDoc(doc(db("viewer"), "accidentCases", "c1")));
+    await assertFails(getDoc(doc(db("outsider"), "accidentCases", "c1")));
+    await assertFails(updateDoc(doc(db("creator2"), "accidentCases", "c1"), { title: "변경" }));
+  });
+
+  it("검증 완료 지정은 검토 권한만: 제작자는 불가, 검토자는 출처·검증 정보만 변경", async () => {
+    await assertFails(setDoc(doc(db("creator"), "accidentCases", "c6"), caseDoc("creator", { source: src("verified") })));
+    await assertFails(updateDoc(doc(db("creator"), "accidentCases", "c1"), { source: src("verified") }));
+    await assertSucceeds(updateDoc(doc(db("reviewer"), "accidentCases", "c1"), { source: src("verified"), updatedBy: "reviewer" }));
+    await assertFails(updateDoc(doc(db("reviewer"), "accidentCases", "c1"), { title: "검토자가 내용 변경" }));
+    await assertSucceeds(updateDoc(doc(db("manager"), "accidentCases", "c1"), { title: "관리자 수정", source: src("verified") }));
+  });
+
+  it("검증된 법령을 제작자가 수정하면 재확인 필요로 낮춰야 저장", async () => {
+    await assertFails(updateDoc(doc(db("creator"), "legalReferences", "l1"), { text: "변경된 원문" }));
+    await assertSucceeds(updateDoc(doc(db("creator"), "legalReferences", "l1"), { text: "변경된 원문", source: src("needsRecheck") }));
+    await assertFails(updateDoc(doc(db("creator"), "legalReferences", "l1"), { obligation: "maybe", source: src("needsRecheck") }));
+    await assertFails(deleteDoc(doc(db("creator"), "legalReferences", "l1")));
+    await assertSucceeds(deleteDoc(doc(db("manager"), "legalReferences", "l1")));
+  });
+
+  it("수집 자료: 클라이언트 생성 금지, 처리 상태만 변경", async () => {
+    await assertFails(setDoc(doc(db("admin"), "collectedItems", "i2"), { orgId: ORG, title: "x", status: "new" }));
+    await assertSucceeds(updateDoc(doc(db("creator"), "collectedItems", "i1"), { status: "reviewed", updatedBy: "creator" }));
+    await assertFails(updateDoc(doc(db("creator"), "collectedItems", "i1"), { title: "위조" }));
+    await assertFails(updateDoc(doc(db("viewer"), "collectedItems", "i1"), { status: "ignored" }));
+  });
+
+  it("정보 출처: 수집 결과는 서버만 기록, 키워드는 50개 이하", async () => {
+    await assertSucceeds(updateDoc(doc(db("creator"), "infoSources", "s1"), { name: "고용노동부 보도자료" }));
+    await assertFails(updateDoc(doc(db("creator"), "infoSources", "s1"), { lastResult: { added: 99 } }));
+    await assertSucceeds(setDoc(doc(db("creator"), "intelProfiles", ORG), { orgId: ORG, keywords: ["레미콘"] }));
+    await assertFails(setDoc(doc(db("creator"), "intelProfiles", ORG), { orgId: ORG, keywords: Array.from({ length: 51 }, (_, i) => `k${i}`) }));
+    await assertFails(setDoc(doc(db("viewer"), "intelProfiles", ORG), { orgId: ORG, keywords: [] }));
+  });
+
+  it("기획: 소유자·관리자만 수정, 검토 기록은 서버만 생성하고 처리 결정만 기록", async () => {
+    await assertSucceeds(updateDoc(doc(db("creator"), "contentPlans", "pl1"), { status: "planned" }));
+    await assertFails(updateDoc(doc(db("creator2"), "contentPlans", "pl1"), { status: "planned" }));
+    await assertFails(updateDoc(doc(db("creator"), "contentPlans", "pl1"), { status: "done" }));
+    await assertFails(setDoc(doc(db("admin"), "reviewRecords", "r2"), { orgId: ORG, overall: "ok", items: [], decisions: {} }));
+    await assertSucceeds(updateDoc(doc(db("reviewer"), "reviewRecords", "r1"), { decisions: { privacy: { value: "fixed" } } }));
+    await assertFails(updateDoc(doc(db("creator"), "reviewRecords", "r1"), { overall: "ok" }));
+    await assertFails(updateDoc(doc(db("viewer"), "reviewRecords", "r1"), { decisions: {} }));
+  });
+});

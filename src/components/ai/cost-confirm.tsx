@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 export type EstimateRequest =
   | { kind: "image"; count: number; quality: "low" | "medium" | "high"; size: string }
-  | { kind: "text"; inputChars: number; maxOutputTokens: number };
+  | { kind: "text"; inputChars: number; maxOutputTokens: number; images?: number };
 
 export interface Estimate {
   kind: "image" | "text";

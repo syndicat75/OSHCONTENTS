@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import OpenAI from "openai";
 import { ApiError } from "../api";
 import { getSettings, resolveModels } from "../settings";
@@ -45,6 +46,9 @@ export function openAiErrorHint(status: number | undefined) {
           : "잠시 후 다시 시도하세요.";
 }
 
+/** 이미지 입력 1장당 추정 토큰(실제 사용량은 응답 usage로 기록) */
+export const IMAGE_INPUT_TOKENS = 1600;
+
 export interface TextGenerationResult {
   text: string;
   model: string;
@@ -70,6 +74,8 @@ export async function generateText(
     force?: boolean;
     /** 구조화 출력(JSON Schema, strict). 지정 시 text는 JSON 문자열 */
     jsonSchema?: { name: string; schema: Record<string, unknown> };
+    /** 이미지 입력(data URL, 검토용). 이미지 1장당 입력 토큰을 보수적으로 추정해 비용에 반영 */
+    images?: string[];
   },
 ): Promise<TextGenerationResult> {
   const settings = await getSettings(session.orgId);
@@ -79,7 +85,8 @@ export async function generateText(
   }
   const api = openai();
 
-  const estInput = estimateTokens(opts.instructions + opts.input);
+  const images = opts.images ?? [];
+  const estInput = estimateTokens(opts.instructions + opts.input) + images.length * IMAGE_INPUT_TOKENS;
   const estimate = textCostUsd(estInput, opts.maxOutputTokens, settings.cost.pricing);
   await assertBudget(session.orgId, settings, estimate);
 
@@ -87,7 +94,14 @@ export async function generateText(
     orgId: session.orgId,
     uid: session.uid,
     kind: `text:${opts.feature}`,
-    payload: { model: textModel, instructions: opts.instructions, input: opts.input, max: opts.maxOutputTokens, schema: opts.jsonSchema?.name ?? null },
+    payload: {
+      model: textModel,
+      instructions: opts.instructions,
+      input: opts.input,
+      max: opts.maxOutputTokens,
+      schema: opts.jsonSchema?.name ?? null,
+      images: images.length ? createHash("sha256").update(images.join("|")).digest("hex") : null,
+    },
     projectId: opts.projectId,
     force: opts.force,
   });
@@ -99,7 +113,17 @@ export async function generateText(
     const res = await api.responses.create({
       model: textModel,
       instructions: opts.instructions,
-      input: opts.input,
+      input: images.length
+        ? [
+            {
+              role: "user" as const,
+              content: [
+                { type: "input_text" as const, text: opts.input },
+                ...images.map((url) => ({ type: "input_image" as const, image_url: url, detail: "auto" as const })),
+              ],
+            },
+          ]
+        : opts.input,
       max_output_tokens: opts.maxOutputTokens,
       ...(opts.jsonSchema
         ? { text: { format: { type: "json_schema" as const, name: opts.jsonSchema.name, schema: opts.jsonSchema.schema, strict: true } } }

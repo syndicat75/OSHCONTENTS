@@ -55,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "콘텐츠 제작",
     items: [
       { key: "dashboard", label: "통합 대시보드", href: "/dashboard", icon: LayoutDashboard, stage: 1, status: "available", summary: "전체 콘텐츠 제작 및 운영 현황" },
-      { key: "planner", label: "AI 콘텐츠 기획실", href: "/planner", icon: Lightbulb, stage: 4, status: "planned", summary: "AI 주제 추천, 제작 계획 수립, 콘텐츠 중복 확인" },
+      { key: "planner", label: "AI 콘텐츠 기획실", href: "/planner", icon: Lightbulb, stage: 4, status: "available", summary: "AI 주제 추천, 제작 계획 수립, 콘텐츠 중복 확인" },
       { key: "osmu", label: "원소스 멀티유즈", href: "/osmu", icon: Shuffle, stage: 3, status: "available", summary: "주제 하나를 등록해 웹툰·포스터·카드뉴스·게시자료로 활용, 원본 변경 시 업데이트 필요 표시" },
       { key: "webtoon", label: "AI 웹툰 제작소", href: "/webtoon", icon: BookImage, stage: 2, status: "available", summary: "기본정보 → 자료 → 캐릭터 → 스토리 → 콘티 → 이미지 → 편집 → 출력" },
       { key: "poster", label: "AI 포스터 제작소", href: "/poster", icon: ImageIcon, stage: 3, status: "available", summary: "안전보건 포스터 AI 제안 및 편집, A3·A4 출력" },
@@ -80,11 +80,11 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "안전보건 정보 관리",
     items: [
-      { key: "accidents", label: "산업재해 사례 데이터베이스", href: "/accidents", icon: Siren, stage: 4, status: "planned", summary: "재해사례 등록·AI 추출·원소스 멀티유즈" },
-      { key: "laws", label: "안전보건 법령 데이터베이스", href: "/laws", icon: Scale, stage: 4, status: "planned", summary: "법령 원문·개정·시행일·검증상태 관리" },
-      { key: "rules", label: "안전수칙 데이터베이스", href: "/safety-rules", icon: ShieldCheck, stage: 4, status: "planned", summary: "작업별 안전수칙 관리" },
-      { key: "hazards", label: "업종별 유해·위험요인", href: "/hazards", icon: Factory, stage: 4, status: "planned", summary: "레미콘·석산 등 업종별 위험요인" },
-      { key: "intel", label: "안전보건 정보수집센터", href: "/intel", icon: Radar, stage: 4, status: "planned", summary: "공식기관 자료 수집·URL 등록·중복 제거" },
+      { key: "accidents", label: "산업재해 사례 데이터베이스", href: "/accidents", icon: Siren, stage: 4, status: "available", summary: "재해사례 등록·AI 추출·원소스 멀티유즈" },
+      { key: "laws", label: "안전보건 법령 데이터베이스", href: "/laws", icon: Scale, stage: 4, status: "available", summary: "법령 원문·개정·시행일·검증상태 관리" },
+      { key: "rules", label: "안전수칙 데이터베이스", href: "/safety-rules", icon: ShieldCheck, stage: 4, status: "available", summary: "작업별 안전수칙 관리" },
+      { key: "hazards", label: "업종별 유해·위험요인", href: "/hazards", icon: Factory, stage: 4, status: "available", summary: "레미콘·석산 등 업종별 위험요인" },
+      { key: "intel", label: "안전보건 정보수집센터", href: "/intel", icon: Radar, stage: 4, status: "available", summary: "공식기관 자료 수집·URL 등록·중복 제거" },
     ],
   },
   {
@@ -92,7 +92,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "projects", label: "콘텐츠 제작 이력", href: "/projects", icon: History, stage: 1, status: "available", summary: "프로젝트·버전·휴지통 관리" },
       { key: "calendar", label: "콘텐츠 캘린더", href: "/calendar", icon: CalendarDays, stage: 6, status: "planned", summary: "월간·주간·목록 캘린더, 반복 일정, 알림" },
-      { key: "reviews", label: "검토 및 승인 관리", href: "/reviews", icon: ClipboardCheck, stage: 6, status: "planned", summary: "AI 검토·검토 의견·승인 이력" },
+      { key: "reviews", label: "검토 및 승인 관리", href: "/reviews", icon: ClipboardCheck, stage: 4, status: "partial", summary: "AI 검토 기록·항목별 처리 상태(승인 워크플로는 6단계)" },
       { key: "analytics", label: "통계 및 분석", href: "/analytics", icon: BarChart3, stage: 6, status: "planned", summary: "제작 실적·유형별 통계" },
       { key: "usage", label: "AI 사용량 및 비용 관리", href: "/usage", icon: Coins, stage: 1, status: "partial", summary: "API 호출·예상 비용·월 한도", permission: "usage.read" },
       { key: "settings", label: "환경설정", href: "/settings", icon: Settings, stage: 1, status: "available", summary: "서비스 정보·사용자 권한·AI 모델·비용 기준" },

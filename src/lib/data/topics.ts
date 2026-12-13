@@ -68,11 +68,18 @@ export function pickTopicFields(t: TopicFields): TopicFields {
   return TopicInputSchema.parse({ ...EMPTY_TOPIC, ...Object.fromEntries(Object.keys(EMPTY_TOPIC).map((k) => [k, t[k as keyof TopicFields]])) });
 }
 
-export async function createTopic(profile: UserProfile, input: TopicFields): Promise<string> {
+/** extra: 4단계 — 재해사례(caseRef)·기획(planRef)에서 만든 원소스 연결 정보 */
+export async function createTopic(
+  profile: UserProfile,
+  input: TopicFields,
+  extra: { caseRef?: { id: string; title: string }; planRef?: { id: string; title: string } } = {},
+): Promise<string> {
   const data = TopicInputSchema.parse(input);
   const { db } = firebase();
   const ref = await addDoc(collection(db, "topics"), {
     ...data,
+    caseRef: extra.caseRef ?? null,
+    planRef: extra.planRef ?? null,
     orgId: profile.orgId,
     ownerId: profile.uid,
     ownerName: profile.displayName,

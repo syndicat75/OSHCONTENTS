@@ -8,6 +8,7 @@
 import http from "node:http";
 import { createRequire } from "node:module";
 import { CONTENT_RESPONSES } from "./mock-content.mjs";
+import { SAFETY_RESPONSES } from "./mock-safety.mjs";
 const sharp = createRequire(import.meta.url)("sharp");
 
 export const COLORS = { generate: [0, 0, 255], reference: [0, 160, 0], edit: [255, 0, 0] };
@@ -65,15 +66,22 @@ export function startMockOpenAI(port = 3199) {
       if (req.method === "POST" && req.url === "/v1/responses") {
         const j = JSON.parse(body.toString("utf8"));
         const schema = j.text?.format?.name ?? null;
-        log.push({ path: req.url, schema, input: j.input });
+        // 이미지 포함 입력(배열): 글자는 이어 붙이고 이미지 수는 표시만
+        const input = Array.isArray(j.input)
+          ? j.input.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).map((c) => (c.type === "input_text" ? c.text : c.type === "input_image" ? "[input_image]" : "")).join("\n")
+          : String(j.input);
+        const images = Array.isArray(j.input) ? j.input.flatMap((m) => m.content ?? []).filter((c) => c.type === "input_image").length : 0;
+        log.push({ path: req.url, schema, input, images });
         const out =
           schema === "source_analysis"
             ? { summary: "출하장에서 믹서트럭 후진 중 근로자A가 협착될 뻔한 아차사고.", hazards: ["후진 차량 사각지대"], causes: ["유도자 미배치"], preventions: ["유도자 배치", "후방 카메라 점검"], keyMessage: "후진은 유도자와 함께", unverified: ["(자료 미확인) 경보음 작동 여부"] }
             : schema === "webtoon_story"
-              ? storyFor(String(j.input))
+              ? storyFor(input)
               : CONTENT_RESPONSES[schema]
-                ? CONTENT_RESPONSES[schema](String(j.input))
-                : null;
+                ? CONTENT_RESPONSES[schema](input)
+                : SAFETY_RESPONSES[schema]
+                  ? SAFETY_RESPONSES[schema](input)
+                  : null;
         return send(200, responseBody(j.model, out ? JSON.stringify(out) : "연결 성공"));
       }
       if (req.method === "POST" && req.url === "/v1/images/generations") {

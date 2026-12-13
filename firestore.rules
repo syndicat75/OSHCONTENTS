@@ -318,10 +318,120 @@ service cloud.firestore {
       allow delete: if inOrg(resource.data.orgId) && isManager();
     }
 
-    // ---------- 4~6단계 자산·안전보건 정보 (공통 규칙, 해당 단계에서 전용 규칙으로 세분화) ----------
+    // ---------- 4단계: 안전보건 정보(재해사례·법령·안전수칙·업종별 위험요인) ----------
+    // 출처·검증 메타데이터(source) 필수. '검증 완료' 지정은 검토 권한(관리자·검토자)만.
+    function validSource(src) {
+      return src is map
+        && src.status in ['unverified', 'needsRecheck', 'verified', 'outdated']
+        && src.url is string && src.url.size() <= 1000;
+    }
+    function verifyAllowed(d) {
+      return d.source.status != 'verified' || isReviewerUp();
+    }
+    function isKnowledge(c) {
+      return c in ['accidentCases', 'legalReferences', 'safetyRules', 'industryHazards'];
+    }
+    function validKnowledge(c, d) {
+      return validSource(d.source) && d.tags is list && d.tags.size() <= 30 && d.deleted is bool
+        && (
+          (c == 'accidentCases'
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 150
+            && d.overview is string && d.overview.size() <= 10000
+            && d.anonymized is bool
+            && d.attachments is list && d.attachments.size() <= 10
+            && d.fieldStates is map)
+          || (c == 'legalReferences'
+            && d.lawName is string && d.lawName.size() > 0 && d.lawName.size() <= 150
+            && d.article is string && d.article.size() <= 40
+            && d.text is string && d.text.size() <= 50000
+            && d.obligation in ['mandatory', 'recommended', 'reference']
+            && d.revisions is list && d.revisions.size() <= 20)
+          || (c == 'safetyRules'
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 150
+            && d.rules is list && d.rules.size() <= 50
+            && d.obligation in ['mandatory', 'recommended', 'reference'])
+          || (c == 'industryHazards'
+            && d.hazard is string && d.hazard.size() > 0 && d.hazard.size() <= 300
+            && d.likelihood is int && d.likelihood >= 0 && d.likelihood <= 5
+            && d.severity is int && d.severity >= 0 && d.severity <= 4
+            && d.controls is list && d.controls.size() <= 30)
+        );
+    }
+
+    match /{knowledge}/{id} {
+      allow read: if isKnowledge(knowledge) && inOrg(resource.data.orgId);
+      allow create: if isKnowledge(knowledge) && creatorCreate()
+        && request.resource.data.deleted == false
+        && validKnowledge(knowledge, request.resource.data)
+        && verifyAllowed(request.resource.data);
+      allow update: if isKnowledge(knowledge) && inOrg(resource.data.orgId) && stableKeys()
+        && validKnowledge(knowledge, request.resource.data)
+        && (
+          // 제작자: 본인 항목(관리자는 전체). 검증 완료 상태로 저장하려면 검토 권한 필요
+          (isCreatorUp() && ownerOrManager(resource.data) && verifyAllowed(request.resource.data))
+          // 검토자: 출처·검증 정보만 변경
+          || (role() == 'reviewer' && changed().hasOnly(['source', 'updatedAt', 'updatedBy']))
+        );
+      allow delete: if isKnowledge(knowledge) && inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 정보수집 출처: 제작자 이상 등록, 수집 결과(lastResult)는 서버가 기록
+    match /infoSources/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate()
+        && request.resource.data.kind in ['rss', 'manual']
+        && request.resource.data.url is string && request.resource.data.url.size() <= 1000
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.deleted == false;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys() && ownerOrManager(resource.data)
+        && unchanged(['lastResult', 'lastCollectedAt'])
+        && request.resource.data.kind in ['rss', 'manual'];
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 수집 자료: 생성은 서버(중복 제거)만, 사용자는 처리 상태만 변경
+    match /collectedItems/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if false;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && changed().hasOnly(['status', 'convertedTo', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['new', 'reviewed', 'converted', 'ignored'];
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 관심 키워드(조직 단위)
+    match /intelProfiles/{orgId} {
+      allow read: if inOrg(orgId);
+      allow create, update: if inOrg(orgId) && isCreatorUp()
+        && request.resource.data.orgId == orgId
+        && request.resource.data.keywords is list && request.resource.data.keywords.size() <= 50;
+      allow delete: if false;
+    }
+
+    // AI 콘텐츠 기획
+    match /contentPlans/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && request.resource.data.status in ['draft', 'planned', 'started']
+        && request.resource.data.deleted == false;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys() && ownerOrManager(resource.data)
+        && request.resource.data.status in ['draft', 'planned', 'started'];
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // AI 검토 기록: 서버만 생성(검토 결과 위·변조 방지), 사용자는 항목별 처리 결정만 기록
+    match /reviewRecords/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if false;
+      allow update: if inOrg(resource.data.orgId)
+        && hasRole(['superAdmin', 'contentManager', 'creator', 'reviewer'])
+        && changed().hasOnly(['decisions', 'updatedAt'])
+        && request.resource.data.decisions is map;
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // ---------- 5~6단계 자산 (공통 규칙, 해당 단계에서 전용 규칙으로 세분화) ----------
     function isAssetCollection(c) {
-      return c in ['accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
-                   'educationMaterials', 'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
+      return c in ['educationMaterials', 'ebooks', 'publishingPackages', 'calendarEvents'];
     }
 
     match /{assetCollection}/{docId} {

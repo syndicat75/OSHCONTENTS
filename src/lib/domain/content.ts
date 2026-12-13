@@ -364,6 +364,9 @@ export const TOPIC_FIELD_LABELS: Record<keyof TopicFields, string> = {
 
 export interface SourceTopic extends TopicFields {
   id: string;
+  /** 4단계: 재해사례 DB·AI 기획에서 만든 경우 원본 연결 */
+  caseRef?: { id: string; title: string } | null;
+  planRef?: { id: string; title: string } | null;
   orgId: string;
   ownerId: string;
   ownerName: string;

@@ -1,6 +1,6 @@
 # SAFETY CONTENT STUDIO — 개발 계획서 (DEVELOPMENT_PLAN)
 
-> AI 안전보건 콘텐츠 통합 제작소 · 최종 갱신: 2026-12-13 · 현재 단계: **1단계 완료**
+> AI 안전보건 콘텐츠 통합 제작소 · 최종 갱신: 2026-12-13 · 현재 단계: **4단계 완료**
 >
 > 이 문서는 전체 시스템 설계, 단계별 개발 계획, 구현 현황(완료/미완료/테스트 여부)을 관리한다.
 > 기능을 추가하거나 변경할 때마다 [§12 구현 현황](#12-구현-현황-기능별-완료미완료테스트)을 갱신한다.
@@ -88,12 +88,16 @@
 │   │   │   ├── poster/ cardnews/ publishing/  # (3단계) 목록 + [id] 스튜디오
 │   │   │   ├── templates/          # (3단계) 디자인 템플릿
 │   │   │   ├── osmu/               # (3단계) 원소스 멀티유즈
+│   │   │   ├── accidents/ laws/ safety-rules/ hazards/ intel/   # (4단계) 안전보건 정보
+│   │   │   ├── planner/            # (4단계) AI 콘텐츠 기획실(목록·[id] 계획서)
+│   │   │   ├── reviews/            # (4단계) AI 검토 기록(목록·[id] 결과)
 │   │   │   └── [module]/           # 미구현 메뉴 안내 (단계 표시)
 │   │   └── api/                    # Route Handlers (서버)
 │   │       ├── me/                 # 로그인 부트스트랩·프로필
 │   │       ├── admin/users/        # 사용자·역할 관리
 │   │       ├── settings/           # 조직 설정
 │   │       ├── ai/status|test/     # AI 상태·연결 테스트
+│   │       ├── accidents/ laws/ intel/ planner/ reviews/   # (4단계) 추출·법령 API·수집·기획·검토
 │   │       └── health/             # 설정 점검
 │   ├── components/
 │   │   ├── ui/                     # shadcn/ui 스타일 기본 컴포넌트
@@ -102,7 +106,9 @@
 │   │   ├── webtoon/                # (2단계) 웹툰 단계별 화면
 │   │   ├── design/                 # (3단계) 공용 디자인 편집기(좌 도구·중앙 캔버스·우 속성/레이어), Konva 렌더러
 │   │   ├── content/                # (3단계) 스튜디오 틀, AI 편집 패널, 이미지·출력 패널, 원소스 배너
-│   │   └── poster/ cardnews/ publishing/ templates/ osmu/   # (3단계) 제작소별 화면
+│   │   ├── poster/ cardnews/ publishing/ templates/ osmu/   # (3단계) 제작소별 화면
+│   │   ├── knowledge/              # (4단계) 출처·검증 표시, 개인정보 확인, 전후 비교 공용 컴포넌트
+│   │   └── accidents/ laws/ intel/ planner/ review/   # (4단계) 화면
 │   ├── lib/                        # 클라이언트·공용 모듈
 │   │   ├── auth/                   # roles.ts(권한 매트릭스), auth-provider.tsx
 │   │   ├── config/                 # nav.ts(메뉴), defaults.ts(기본 설정·업로드 정책)
@@ -110,11 +116,14 @@
 │   │   ├── domain/                 # 타입·상수·계절 이슈 (content.ts: 3단계 규격·유형)
 │   │   ├── design/                 # (3단계) 내장 템플릿, 슬롯 채우기·글자 맞춤·비례 조정, 콘텐츠 구성
 │   │   ├── content/                # (3단계) AI JSON 스키마, 게시 HTML
+│   │   ├── knowledge/              # (4단계) 추출·추천·계획서·검토 AI JSON 스키마
 │   │   ├── ai/                     # 비용 계산·멱등키 (순수 함수)
 │   │   ├── firebase/               # 클라이언트 SDK 초기화
 │   │   └── validation/             # zod 스키마·업로드 검증
 │   └── server/                     # 서버 전용 (server-only)
 │       ├── firebase-admin.ts, auth.ts, api.ts, audit.ts, settings.ts
+│       ├── law-api.ts, safe-fetch.ts, intel.ts   # (4단계) 국가법령정보센터 Open API, SSRF 방지 수집, RSS 해석·중복 제거
+│       ├── knowledge.ts, planner.ts, review.ts  # (4단계) 조직 문서 조회, 기획 문맥, 검토 대상·규칙 점검
 │       └── ai/                     # openai.ts, guard.ts(한도·중복), usage.ts(기록)
 ├── tests/unit/                     # 단위 테스트 (vitest)
 ├── tests/rules/                    # Security Rules 테스트 (에뮬레이터)
@@ -160,12 +169,19 @@
 | ✅ `designTemplates/{id}` | kind(webtoon/poster/cardnews/thumbnail), name, description, doc(레이어·슬롯, 이미지·로고·컷 자리는 비움), usageCount | 내장 템플릿은 코드(`src/lib/design/templates.ts`) | 클라이언트(Rules: 작성자·관리자 수정/삭제, 사용횟수 +1만 누구나) |
 | ✅ `topics/{id}` | 원소스 주제: title, topic, industry, accidentType, workType, summary, hazards[], causes[], preventions[], rules[], keyMessage, laws[], notes, version(1부터 +1씩), history[{version, at, by, note, snapshot}](최근 30) | ← projects.sourceRef{kind:"topic", id, title, version} | 클라이언트(Rules: 버전 유지 또는 +1만, 삭제는 관리자) |
 | ✅ `prompts/{id}` | title, kind, body, note, tags[], version, history[{version, body, note, at, by}](최근 50개), favorite, usageCount | | 클라이언트(Rules) |
-| ⏳ `accidentCases/{id}` | title, occurredAt, place, industry, accidentType, workType, summary, causes{direct,indirect,root,human,material,management}, hazards[], result, prevention[], laws[], files[], source, anonymized, fieldStatus{field: confirmed|unconfirmed}, linkedContents[] | ← contents.sourceRef | 4단계 |
-| ⏳ `legalReferences/{id}` | lawName, article, text, effectiveDate, sourceOrg, sourceUrl, publishedAt, collectedAt, verifiedAt, verificationStatus | | 4단계 |
-| ⏳ `safetyRules/{id}`, `industryHazards/{id}` | industry, work, hazard, likelihood(1~5), severity(1~4), controls[] | | 4단계 |
+| ✅ 공통 `source` (4단계 정보) | org(law/moel/kosha/datago/otherGov/internal/other), orgName, url, publishedAt, effectiveAt, collectedAt, lastVerifiedAt, status(unverified/needsRecheck/verified/outdated), verifiedBy, verifyNote | 출처 기관·원문 URL·게시일·시행일·수집일·최종 검증일·검증 상태 | '검증 완료'는 검토 권한만(Rules) |
+| ✅ `accidentCases/{id}` | title, occurredAt, location, industry, accidentType, workType, overview, result, directCauses[]·indirectCauses[]·rootCauses[]·humanFactors[]·materialFactors[]·managementFactors[], hazards[], preventions[], laws[], fieldStates{필드: missing/extracted/confirmed}, anonymized, attachments[](≤10), extraction{model, at, fileName, unverifiedNotes}, source, tags, deleted | ← topics.caseRef, ← collectedItems.convertedTo | 클라이언트(Rules: 제작자 생성, 소유자·관리자 수정, 검토자는 source만) |
+| ✅ `legalReferences/{id}` | lawName, lawType, article, articleTitle, text, summary, obligation(mandatory/recommended/reference), industries[], keywords[], api{lawId, mst, jo}\|null, revisions[{at, by, effectiveAt, text, note}](≤20), source | 국가법령정보센터 연결(api) | 클라이언트(직접 등록) + 서버(API 가져오기·개정 반영, verified) |
+| ✅ `safetyRules/{id}` | title, workType, industry, rules[], obligation, laws[], source | | 클라이언트(Rules) |
+| ✅ `industryHazards/{id}` | industry, process, hazard, likelihood(0~5), severity(0~4), controls[], seasons[], laws[], source | | 클라이언트(Rules) |
+| ✅ `infoSources/{id}` | name, org, kind(rss/manual), url, category, enabled, lastCollectedAt, lastResult{ok, added, duplicates, message} | | 클라이언트(등록) + 서버(수집 결과만) |
+| ✅ `collectedItems/{sha256(org\|URL)}` | title, url(정규화), summary, body, category, attachment, source, matchedKeywords[], status(new/reviewed/converted/ignored), duplicateOf, convertedTo{kind, id} | 문서 ID = URL 해시(같은 URL 중복 차단) | 서버만 생성, 클라이언트는 status·convertedTo만 |
+| ✅ `intelProfiles/{orgId}` | keywords[](≤50) | | 클라이언트(제작자 이상) |
+| ✅ `contentPlans/{id}` | status(draft/planned/started), criteria[], userTopic, industry, accidentType, recommendation{title, topic, reason, contentType, basedOn[{kind, id, title}]}, plan{14개 항목}, planMeta, duplicates[{kind, id, title, score, reasons[]}], duplicateCheckedAt, duplicateDecision{value, targetId, targetTitle, note}, topicId | → topics(planRef) | 클라이언트(Rules: 소유자·관리자) |
+| ✅ `reviewRecords/{id}` | projectId, target{kind, id, title}, overall, summary, items[17]{key, verdict, findings[], suggestion, checks[]}, imagesReviewed, model, costUsd, disclaimer, decisions{항목: {value, note, by, at}} | → projects | 서버만 생성(위·변조 방지), 클라이언트는 decisions만 |
 | ⏳ `educationMaterials/{id}`, `ebooks/{id}` | 산출물 구조·파일 경로 | → projects | 5단계 (홈페이지 게시자료는 `contents`(kind=publishing)로 구현) |
 | ⏳ `calendarEvents/{id}` | type, date, rrule, reminders[], projectId | | 6단계 |
-| ⏳ `reviewRecords/{id}`, `approvalRecords/{id}` | targetId, checks[{item, level: ok/check/recommend/critical/expert}], reviewer, decision | | 4·6단계 |
+| ⏳ `approvalRecords/{id}` | targetId, reviewer, decision | | 6단계 |
 | ⏳ `notifications/{id}` | uid, type, title, read | | 6단계 |
 
 ### 3.3 인덱스
@@ -173,7 +189,7 @@
 `aiUsageLogs(orgId, month, createdAt desc)`, `auditLogs(orgId, createdAt desc)`. 배포: `firebase deploy --only firestore:indexes`.
 **원소스 연결 규칙**: 결과물의 원본 참조는 `projects.sourceRef`에만 둔다. `sourceRef.version < topics.version`이면 '변경 확인 필요'를 표시하고, 사용자가 [변경 확인 완료]를 누르면 `sourceRef.version`만 갱신한다(결과물 내용은 자동 변경하지 않음).
 
-2·3단계 컬렉션은 등호 조건(`orgId`, `episodeId`, `projectId`, `sourceRef.id`)만 사용하고 정렬은 클라이언트에서 하므로 추가 복합 인덱스가 필요 없다.
+2~4단계 컬렉션은 등호 조건(`orgId`, `episodeId`, `projectId`, `sourceRef.id`)만 사용하고 정렬은 클라이언트에서 하므로 추가 복합 인덱스가 필요 없다.
 
 ### 3.4 Storage 경로
 ```
@@ -182,6 +198,7 @@ orgs/{orgId}/brands/{brandId}/{file}          브랜드 로고 (관리자)
 orgs/{orgId}/projects/{projectId}/**          프로젝트 자료·생성 이미지 (프로젝트 소유자 또는 관리자)
   └ webtoon/{episodeId}/{panelId}/{ts}_{generate|edit|upload}.png   컷 이미지 버전(서버 생성분 포함)
   └ contents/{contentId}/{ts}_{target}.png   포스터·카드뉴스 페이지·썸네일 이미지(AI 생성·업로드)
+orgs/{orgId}/knowledge/{col}/{docId}/{ts}/** (4단계) 재해사례 첨부·수집 자료 파일 (제작자 이상, 삭제는 관리자)
 orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라이브러리
   └ characters/{characterId}/{view}_{ts}.png  캐릭터 참조 이미지(업로드·AI 생성)
 ```
@@ -204,6 +221,9 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | 브랜드 관리 | ✅ | ✅ | | | |
 | AI 생성 | ✅ | ✅ | ✅ | | |
 | AI 사용량 열람 | ✅ | ✅ | | | |
+| (4단계) 재해사례·법령·수칙·위험요인·수집 자료 등록·수정(knowledge.edit) | ✅ | ✅ | 본인 것 | | |
+| (4단계) 출처 검증 상태 '검증 완료' 지정(knowledge.verify) | ✅ | ✅ | | ✅ | |
+| (4단계) AI 콘텐츠 검토 실행·처리 상태 기록(review.run) | ✅ | ✅ | ✅ | ✅ | |
 | 설정·사용자 권한·비용 한도 | ✅ | | | | |
 | 감사 로그 열람 | ✅ | | | | |
 
@@ -211,7 +231,8 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 - **최초 관리자**: `INITIAL_SUPER_ADMIN_EMAILS`에 있고 **이메일 인증된** 계정만 서버에서 최고관리자로 지정. 그 외 신규 가입자는 열람자.
 - 비활성화: Firestore `disabled` + Firebase Auth 계정 비활성화 + 리프레시 토큰 폐기. 서버는 `verifyIdToken(token, checkRevoked=true)`.
 - 클라이언트 쓰기 금지: users(역할), settings, aiUsage*, aiJobs, auditLogs.
-- 민감정보: (2·4단계) 외부 AI 전송 전 익명화 미리보기 → 사용자 확인 후 전송. 전송 원문은 저장하지 않고 익명화본만 저장.
+- 민감정보: (2·4단계) 외부 AI 전송 전 익명화 미리보기 → 사용자 확인 후 전송. 전송 원문은 저장하지 않고 익명화본만 저장. 4단계 사고경위서·기획 입력·검토 대상도 서버에서 고위험 정보 재검사(422).
+- (4단계) 외부 수집: https + 허용 도메인(공식기관, `INTEL_ALLOWED_HOSTS`)만, 사설·루프백 주소 차단(DNS 확인·리다이렉트 재검사), 2MB·15초 제한. 사용자가 [지금 수집]을 누를 때만 실행.
 - 업로드 검증: 클라이언트(확장자·MIME·크기) + Storage Rules(MIME·크기) + 안전한 파일명 재생성.
 
 ---
@@ -232,7 +253,7 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | GET | `/api/ai/status` | 로그인 | Key 설정 여부, 적용 모델, 이번 달 예상 비용·한도 | ✅1 |
 | POST | `/api/ai/test` | settings.manage | `{confirm:true}` 필수. 연결 테스트(유료 1회) | ✅1 |
 | GET | `/api/health` | 공개 | 설정 여부만(값 미노출) | ✅1 |
-| POST | `/api/ai/estimate` | ai.generate | 생성 전 예상 비용·월 한도 초과 여부 계산(과금 없음) | ✅2 |
+| POST | `/api/ai/estimate` | ai.generate 또는 review.run | 생성 전 예상 비용·월 한도 초과 여부 계산(과금 없음) | ✅2 |
 | GET | `/api/storage/file?path=` | project.read | 같은 조직 Storage 파일 프록시(편집기·출력 캔버스용, nosniff) | ✅2 |
 | POST | `/api/webtoon/{episodeId}/analyze` | ai.generate + 편집 권한 | `{text, consent:true}` 익명화된 자료 분석. 고위험 개인정보 잔존 시 422 `PII_DETECTED` | ✅2 |
 | POST | `/api/webtoon/{episodeId}/story` | ai.generate + 편집 권한 | `{mode:create|revise, instruction, confirm:true}` 스토리·컷 구성 **제안** 반환(자동 저장 안 함) | ✅2 |
@@ -241,9 +262,19 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | POST | `/api/contents/{id}/copy` | ai.generate + 편집 권한 | `{mode:create\|revise, instruction?, pageIndex?, current?, force}` 포스터 문구 / 카드뉴스 전체·한 페이지 / 게시글 **제안** 반환(저장 안 함). 원소스 주제를 문맥에 포함, 개인정보 잔존 시 422 | ✅3 |
 | POST | `/api/contents/{id}/image` | ai.generate + 편집 권한 | `{target(main·페이지 ID·썸네일 ID), prompt, quality, useReferences, confirmedEstimateUsd}` 이미지 생성(캐릭터 참조 최대 2장, 로고는 사용 안 함) → `images`에 추가. 409(비용 미확인)·402(한도) | ✅3 |
 
+| POST | `/api/accidents/extract` | ai.generate | `{text(익명화본), fileName, consent:true}` 사고경위서 → 재해사례 항목 **제안**(자료에 없는 항목은 빈 값=미확인, 날짜 형식 검증). 개인정보 잔존 422 | ✅4 |
+| GET | `/api/laws/search?q=` / `?status=1` | 로그인 | 국가법령정보센터 법령 검색 / 설정 여부. 미설정 503 `LAW_API_NOT_CONFIGURED`(설정 안내) | ✅4 |
+| GET | `/api/laws/law?mst=` | 로그인 | 법령 본문 조문 목록(편·장 제목 제외) | ✅4 |
+| POST | `/api/laws/import` | knowledge.edit | `{mst, articles[≤30], obligation, industries, keywords}` 조문을 법령 DB에 '검증 완료'로 저장(이미 있는 조문 건너뜀, 감사 로그) | ✅4 |
+| POST | `/api/laws/{id}/check` | knowledge.edit 또는 verify | `{apply}` 현행 법령과 비교(전후·시행일) → apply 시 개정 이력 추가·원문 갱신 또는 '개정·폐지됨' | ✅4 |
+| POST | `/api/intel/sources/{id}/collect` | knowledge.edit | RSS/Atom 수동 수집(허용 도메인·SSRF 방지), 같은 URL 건너뜀·유사 제목 중복 표시·키워드 일치 | ✅4 |
+| GET/POST | `/api/intel/items` | 로그인 / knowledge.edit | 허용 도메인 조회 / URL 등록·자료 업로드(조직 경로 검증), `{id, duplicate}` | ✅4 |
+| POST | `/api/planner/recommend` | ai.generate | `{criteria[], userTopic, industry, count}` DB(재해사례·법령·수집 자료·기존 콘텐츠)·계절 이슈 기반 주제 추천. 존재하지 않는 근거 ID 제거 | ✅4 |
+| POST | `/api/planner/plan` | ai.generate | 14개 항목 계획서 **제안**. 법령 후보를 법령 DB와 대조(검증 조문과 정확히 일치할 때만 verified) | ✅4 |
+| POST | `/api/reviews` | review.run | `{projectId, images[≤4]}` 17개 항목 검토 + 서버 규칙 점검(개인정보·로고·법령 DB 대조·저작권·이미지 미포함) → `reviewRecords` 저장(콘텐츠는 수정하지 않음) | ✅4 |
+
 AI 호출 공통 순서: 모델 확인 → 예상 비용 계산 → 사용자가 확인한 금액과 비교(불일치 409 `COST_CONFIRMATION_REQUIRED`) → 월 한도(402) → 중복 실행 방지(`aiJobs`) → 호출 → 저장 → 사용량 기록.
 출력(PNG/JPG/PDF/ZIP/JSON)은 서버 비용 없이 브라우저에서 생성한다.
-| POST | `/api/planner/*`, `/api/review/*` | ai.generate / project.review | 기획·AI 검토 | 4 |
 | POST | `/api/education/*`, `/api/export/{pptx|docx|epub}` | ai.generate | 교육자료·문서 생성 | 5 |
 | POST | `/api/cron/*` | Cron 시크릿 | 예약 작업 처리 | 6 |
 
@@ -277,7 +308,8 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | Cloud Firestore | 데이터베이스 | ✅ | |
 | Cloud Storage for Firebase | 파일 저장 | ✅ | 신규 프로젝트는 Blaze(종량제) 요금제가 필요할 수 있음 — 콘솔에서 확인 |
 | OpenAI API | 텍스트·이미지 생성 | AI 기능 사용 시 | 결제 수단 등록·사용 한도 설정 권장 |
-| 국가법령정보센터 Open API 등 | 법령·공공데이터 | 4단계 | 각 기관 API 이용 신청·키 발급 필요(이용약관 확인) |
+| 국가법령정보센터 Open API | 법령 검색·원문·개정 확인 | 선택(4단계) | open.law.go.kr에서 OPEN API 신청 → 발급 ID(OC)를 `LAW_API_OC`에. 신청 시 서버 도메인·IP 등록 필요. 미설정 시 직접 등록만 |
+| 공식기관 RSS(고용노동부·안전보건공단 등) | 보도자료·사례·지침 수집 | 선택(4단계) | 기관이 제공하는 RSS만 수집. 그 외는 URL 등록·수동 업로드 |
 | Web Push(VAPID) | 알림 | 6단계 | 브라우저·OS 지원 범위 확인 필요 |
 
 ---
@@ -294,6 +326,9 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | `DEFAULT_ORG_ID` | 서버 | 기본 조직 ID (`default`) |
 | `OPENAI_API_KEY`, `OPENAI_ORG_ID` | **비밀** | OpenAI |
 | `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL` | 서버 | 기본 모델(관리자 설정으로 대체 가능) |
+| `LAW_API_OC` | 서버 | (4단계) 국가법령정보센터 Open API 발급 ID. 비우면 법령 API 기능 대신 설정 안내 표시 |
+| `LAW_API_BASE_URL` | 서버 | (4단계) 기본 `https://www.law.go.kr/DRF`(테스트용 모의 서버 지정에만 변경) |
+| `INTEL_ALLOWED_HOSTS` | 서버 | (4단계) 자동 수집 허용 도메인(쉼표). 비우면 law.go.kr, moel.go.kr, kosha.or.kr, data.go.kr, korea.kr, mois.go.kr, safekorea.go.kr |
 | `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` 등 | 개발 | 로컬 에뮬레이터 |
 
 ---
@@ -342,9 +377,15 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 5. 홈페이지 게시자료: 원본 렌더링 이미지 + AI 게시글 + 썸네일(비율별·사용자 지정) + 미리보기 + ZIP, 게시 완료 수동 기록
 6. 원소스 멀티유즈: `topics`(버전·이력) → 결과물 생성(`projects.sourceRef`) → 원본 변경 시 '변경 확인 필요'(자동 변경 없음)
 
-### 4단계: 안전보건 전문 기능
-산업재해 사례 DB(문서 업로드 → AI 추출, 미확인 표시), 법령 DB(공식 API·URL 등록·검증상태), 안전수칙·업종별 위험요인,
-정보수집센터, AI 콘텐츠 기획실(주제 추천·중복 검사), AI 콘텐츠 검토(5단계 판정, 면책 표시, 자동 수정 없음).
+### 4단계: 안전보건 전문 기능 — ✅ 완료 (2026-12-13)
+1. 공통 출처·검증 메타데이터(출처 기관·원문 URL·게시일·시행일·수집일·최종 검증일·검증 상태), 미검증 경고, '검증 완료'는 검토 권한만
+2. 산업재해 사례 DB: 전 항목, 사고경위서(TXT·PDF·DOCX·PPTX) → 익명화·동의 → AI 추출 제안 → 적용(항목별 미확인/AI 추출/확인됨), 첨부, 원소스 연결
+3. 법령 DB: 국가법령정보센터 Open API 검색·조문 가져오기·개정 확인(전후 비교·시행일)·개정 이력, 직접 등록(원문 붙여넣기·URL)
+4. 안전수칙 DB, 업종별 유해·위험요인(가능성×중대성)
+5. 정보수집센터: 공식기관 RSS 수동 수집(허용 도메인·SSRF 방지), URL 등록·자료 업로드, 중복 제거, 관심 키워드, 재해사례·법령·기획으로 전환
+6. AI 콘텐츠 기획실: 추천 기준 14개 + 직접 입력, DB 근거 기반 주제 추천, 14개 항목 계획서, 중복 검사(이유 표시·5가지 선택), 제작 시작(원소스)
+7. AI 콘텐츠 검토: 17개 항목·5단계 판정, 규칙 점검 병합, 디자인 이미지 포함 선택, 면책 문구, 처리 상태 기록(자동 수정 없음)
+8. 대시보드: 최근 재해사례·법령 개정·AI 추천 주제 카드
 
 ### 5단계: 교육 콘텐츠 제작
 교육자료 제작소(교안·강사용·배포용, 위험성평가 5×4), PPTX(편집 가능한 도형·표)·DOCX·PDF 생성, TBM 제작소(3/5/10분, A4 1장), 퀴즈, 전자책(PDF·EPUB).
@@ -387,10 +428,10 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | Firebase 미설정 시 설정 안내 화면 | ✅ | 수동 확인 | |
 | 사이드바(26개 메뉴·아이콘·접기/펼치기·모바일 드로어·권한별 노출) | ✅ | 🧪 E2E | |
 | 라이트/다크/시스템 테마, 반응형 | ✅ | 🧪 E2E 스크린샷 | |
-| 통합 대시보드: 8개 현황 카드(클릭 이동), 최근 프로젝트, 제작 예정, 월별·유형별 차트, 미니 캘린더, 계절 이슈, AI 비용 카드, 빠른 제작 | ✅ | 🧪 E2E | AI 추천 주제·재해사례·법령 카드는 4단계 안내로 표시 |
+| 통합 대시보드: 8개 현황 카드(클릭 이동), 최근 프로젝트, 제작 예정, 월별·유형별 차트, 미니 캘린더, 계절 이슈, AI 비용 카드, 빠른 제작 | ✅ | 🧪 E2E | AI 추천 주제·재해사례·법령 카드는 4단계에서 실제 데이터로 교체 |
 | 프로젝트(콘텐츠 제작 이력): 생성·자동저장·검색·상태/유형 필터·태그·즐겨찾기·복제·휴지통·복원·영구삭제 | ✅ | 🧪 E2E·Rules | |
 | 버전 저장·이전 버전 복원(복원 전 자동 백업) | ✅ | 🧪 E2E·Rules | |
-| 검토 의견·상태 변경·승인 | ✅ | 🧪 E2E·Rules | AI 검토는 4단계 |
+| 검토 의견·상태 변경·승인 | ✅ | 🧪 E2E·Rules | AI 검토는 4단계에서 추가 |
 | 브랜드 관리(다중 브랜드, 원본 로고 업로드, 색상·폰트·문구, 기본 지정) | ✅ | 🧪 E2E·Rules | 공식 캐릭터·기본 템플릿 연결은 2·3단계 |
 | 환경설정: 서비스명·로고, 사용자 역할·비활성화, AI 모델, 비용 기준, 시스템 상태 | ✅ | 🧪 E2E | |
 | Firestore/Storage Security Rules | ✅ | 🧪 23개 Rules 테스트 | |
@@ -433,8 +474,26 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | Firestore Rules: contents(프로젝트 유형 일치·소유자), designTemplates, topics(버전 +1만), sourceRef 확인 | ✅ | 🧪 Rules 4개 | |
 | 프로젝트 상세·웹툰 화면의 원소스 배너, 프로젝트에서 각 제작소 열기 | ✅ | 🧪 E2E | |
 
-### 4~6단계 (미구현)
-요청서 항목 중 1~3단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시(예: "4단계")가 붙어 있다.
+### 4단계 (완료)
+| 기능 | 상태 | 테스트 | 비고 |
+|---|:-:|:-:|---|
+| 공통 출처·검증 메타데이터, 검증 상태 배지·미검증 경고, 검증 완료/재확인 필요/개정·폐지됨 지정(메모·검증자·최종 검증일) | ✅ | 🧪 E2E·Rules | 제작자가 검증 항목 내용을 바꾸면 '재확인 필요'로 자동 변경(Rules로 강제) |
+| 재해사례 DB: 사고명·발생일·장소·업종·재해유형·작업·개요·결과·직접/간접/근본원인·인적/물적/관리적 요인·위험요인·예방대책·관련 법령, 출처, 첨부, 검색·필터 | ✅ | 🧪 E2E·Rules | |
+| 사고경위서 → AI 추출: 파일 텍스트 추출 → 자동 익명화(추가 단어) → 동의 → 비용 확인 → 제안 표 → 적용(덮어쓰기 선택), 미확인 항목 표시, 확인 처리 | ✅ | 🧪 E2E(모의 API, 외부 전송 내용에 개인정보 없음 확인) + 단위 | 스캔 PDF·이미지 OCR 미지원 |
+| 재해사례 → 원소스 주제 / 기획실로 연결 | ✅ | 수동 | 원소스 생성 버튼은 E2E 미포함 |
+| 법령 Open API: 검색 → 조문 선택 → 가져오기(검증 완료), 개정 확인(전후 단어 비교) → 반영(개정 이력·시행일), 조문 삭제 시 '개정·폐지됨' | ✅ | 🧪 E2E(모의 DRF 서버) + 단위(XML 해석) | 실제 law.go.kr 응답은 이 환경에서 접속 불가로 **미검증** |
+| 법령 직접 등록(원문·URL·의무/권고/참고·업종·키워드), 수정 시 개정 이력, 이력 간 비교 | ✅ | 🧪 E2E(등록) | 이력 비교 화면은 수동 확인 |
+| 안전수칙 DB, 업종별 유해·위험요인(가능성 0~5 × 중대성 0~4, 위험 수준, 계절) | ✅ | 🧪 E2E·Rules | |
+| 정보수집센터: RSS/Atom 수집(허용 도메인·사설 주소 차단·리다이렉트 재검사·크기/시간 제한), 같은 URL 건너뜀·유사 제목 중복 표시, 관심 키워드 일치, 처리 상태, 재해사례·법령·기획 전환 | ✅ | 🧪 E2E(모의 RSS·차단 확인) + 단위(SSRF·피드 해석) + Rules | 정기 자동 수집은 6단계 |
+| URL 등록·자료 업로드(PDF·DOCX·PPTX·TXT·이미지, 텍스트 추출) | ✅ | 🧪 E2E(URL 등록·중복) | 파일 업로드 경로는 수동 확인 |
+| AI 콘텐츠 기획실: 추천 기준 14개 + 직접 입력, 업종, 추천 개수, DB 근거 링크(없는 근거 제거), 직접 기획 | ✅ | 🧪 E2E(모의 API) | |
+| 제작 계획서 14개 항목(제목·목적·배경·독자·핵심 메시지·재해 유형·법령 후보·콘텐츠 유형·분량·등장인물·스토리·핵심 수칙·슬로건·배포 방법), 편집·저장, 법령 후보 DB 검증/미검증 표시 | ✅ | 🧪 E2E | |
+| 중복 검사(제목·주제·내용·위험요인·재해유형·업종 비교, 이유 표시) + 5가지 진행 방법, '새로운 주제로 변경' 시 제작 시작 차단 → 원소스 생성 | ✅ | 🧪 단위 + E2E | 글자 2-gram 유사도(의미 유사도 아님) |
+| AI 콘텐츠 검토(웹툰·포스터·카드뉴스·게시자료): 17개 항목, 5단계 판정, 서버 규칙 점검(개인정보·로고·법령 DB 대조·저작권·이미지 미포함), 디자인 이미지(최대 4장) 포함, 면책 문구, 항목별 처리 상태, 검토 기록 목록 | ✅ | 🧪 E2E(모의 API, 이미지 전송 확인) + 단위 + Rules | AI는 콘텐츠를 수정하지 않음. 교육자료·TBM은 5단계 |
+| 대시보드: 등록 재해사례 수, 최근 재해사례, 최근 확인된 법령 개정, AI 추천 주제 | ✅ | 🧪 E2E | |
+
+### 5~6단계 (미구현)
+요청서 항목 중 1~4단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시(예: "5단계")가 붙어 있다. 검토 및 승인 관리 메뉴는 AI 검토 기록까지(🟡), 승인 워크플로는 6단계.
 
 ### 2단계 미검증·제약 사항
 - 실제 OpenAI 호출(텍스트·이미지 품질, 캐릭터 일관성, 마스크 편집 지원)은 API Key가 없어 **모의 서버(e2e/mock-openai.mjs)로만 검증**했다. 운영 전 환경설정 → 연결 테스트와 실제 컷 1장 생성으로 확인 필요.
@@ -452,6 +511,15 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 브랜드 로고가 들어간 포스터 출력은 단위 테스트로만 확인했고 E2E에는 포함하지 않았다. 썸네일 사용자 지정 크기 UI, HTML 클립보드 복사, 웹툰 세로형 외 배치 선택 UI도 E2E 미포함.
 - 교육 PPT·TBM·전자책 템플릿은 5단계에서 제공(템플릿 화면에 '예정' 표시).
 
+### 4단계 미검증·제약 사항
+- **실제 국가법령정보센터 Open API**는 이 개발 환경에서 law.go.kr 접속이 차단되어 응답 구조를 공개 문서 기준 모의 서버로만 검증했다. 운영 전 `LAW_API_OC` 설정 후 법령 1건 검색·가져오기로 확인 필요(필드명이 다르면 `src/server/law-api.ts` 해석부 조정).
+- 실제 기관 RSS 주소·형식은 기관마다 달라 모의 RSS로만 검증했다. RSS를 제공하지 않는 기관은 URL 등록·업로드를 사용한다(크롤링 미구현 — 이용약관 준수).
+- 실제 OpenAI 호출(추출·추천·계획서·검토 품질)은 모의 서버로만 검증했다. AI가 법령 조문·사실을 틀릴 수 있어 모든 결과는 제안·미검증으로 표시된다.
+- 중복 검사는 글자 단위 유사도라 표현이 다른 같은 주제를 놓칠 수 있다(이유를 보고 사용자가 판단).
+- 검토 이미지는 편집(디자인) 단계까지 진행한 콘텐츠만 포함된다(포스터·카드뉴스·게시자료 썸네일·웹툰 편집본, 최대 4장, 긴 변 1024px).
+- 정기 수집·정기 주제 추천·법령 개정 자동 확인은 6단계(예약 작업)에서 제공한다. 현재는 사용자가 버튼을 눌러 실행한다.
+- 재해사례 → 원소스 생성, 법령 개정 이력 간 비교, 수집 자료 파일 업로드, 사고경위서 파일 선택은 E2E에 포함하지 않았다(화면 수동 확인 대상).
+
 ---
 
 ## 13. 테스트 계획
@@ -459,15 +527,16 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 종류 | 명령 | 내용 | 1단계 결과 |
 |---|---|---|---|
 | 정적 검사 | `npm run lint`, `npm run typecheck` | ESLint(react-hooks 포함), TypeScript | 통과 |
-| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치 | 44개 통과 |
-| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인) | 30개 통과 |
-| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 | 1단계 23개 + 2단계 21개 + 3단계 20개 통과 |
+| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치, (4단계) 조문 번호·법령 대조·전후 비교, AI 추출 적용·미확인 상태, URL 정규화·키워드·제목 유사도, RSS/Atom·법령 XML 해석, SSRF(허용 도메인·사설 주소), 중복 검사, 검토 판정 병합·법령 언급 추출, 위험 수준 | 59개 통과 |
+| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인 / 4단계: 재해사례·법령 검증 권한, 수집 자료 서버 생성, 출처 수집 결과, 키워드, 기획 소유권, 검토 기록 위·변조 방지, 안전보건 자료 Storage) | 37개 통과 |
+| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 / 4단계(`e2e/stage4.e2e.mjs`, 모의 OpenAI·법령 DRF·RSS 서버): 키워드→RSS 수집(중복)→SSRF 차단→URL 등록(중복)→사고경위서 익명화·AI 추출→검증→법령 API 가져오기·개정 반영→직접 등록(미검증)→수칙·위험요인→주제 추천(가짜 근거 제거)→계획서(법령 검증 표시)→중복 검사·5가지 선택→제작 시작→포스터 AI 검토(17항목·이미지)→처리 상태→대시보드→열람자 403 | 1단계 23개 + 2단계 21개 + 3단계 20개 + 4단계 20개 통과 |
 | 빌드 | `npm run build` | 프로덕션 빌드(프리렌더 검증) | 통과 |
 | 수동 | 실제 Firebase/OpenAI 프로젝트 | Google 로그인, 실제 AI 연결 테스트, Vercel 배포 | 사용자 환경 설정 후 수행 필요 |
 
 단계별 추가 계획:
 - 2단계(수행): OpenAI 모의 서버 기반 E2E, 편집기 레이어·실행취소 E2E, 출력 파일 검증(PNG 크기·PDF 페이지 수·ZIP·JSON). 실제 키 수동 테스트는 운영 환경에서 필요.
 - 3단계(수행): 모의 API 기반 E2E, 출력 파일 검증(PDF 용지 크기·PNG 픽셀·ZIP 구성·HTML 내용).
+- 4단계(수행): 모의 OpenAI·국가법령정보센터·RSS 서버 기반 E2E, 단위(해석·유사도·SSRF), Rules(검증 권한·서버 전용 쓰기).
 - 5단계: PPTX/DOCX/EPUB 산출물 파싱 검증.
 - 6단계: 작업 큐 중복 실행·재시도·취소 테스트, Cron 엔드포인트 인증 테스트.
 
@@ -497,3 +566,11 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 원소스 변경 확인 후 상세 화면 편집 폼이 이전 버전에 머무름 | 폼 초기값이 최초 로드 시에만 설정 | 수정 중이 아닐 때 새 버전으로 동기화 |
 | 1단계 E2E가 '포스터 = 개발 예정 메뉴'를 전제 | 3단계로 포스터 제작소가 실제 화면이 됨 | 개발 예정 확인을 교육자료(5단계) 기준으로 변경 |
 | 빌드 시 템플릿·게시 HTML 모듈 타입 오류 | `flatMap` 추론, 필터 비교 | 명시적 타입·`typeof` 검사 |
+
+### 4단계 테스트 중 발견·수정한 결함
+| 결함 | 원인 | 조치 |
+|---|---|---|
+| 「산업안전보건법」 제38조처럼 낫표로 감싼 법령 언급을 검토 시 놓치고, 연속된 언급에서 "조와 …규칙"처럼 앞 문장이 붙음 | 법령명 정규식이 닫는 낫표·단어 경계를 처리하지 못함 | 닫는 낫표 허용, 법령명 시작 경계 지정, 앞에 붙은 조사 포함 단어 제거(단위 테스트 추가) |
+| 제작자가 검증된 법령을 수정해도 '검증 완료'가 유지될 수 있음 | 저장 시 검증 상태 처리 누락 | 내용이 바뀌면 '재확인 필요'로 낮추고 Rules에서도 검토 권한 없는 '검증 완료' 저장 차단 |
+| 법령 상세 화면 안내 문구 lint 오류(따옴표) | JSX 이스케이프 | 문구 수정 |
+| 개발용 모의 RSS(http://127.0.0.1) 출처를 등록할 수 없음 | 클라이언트가 https만 허용 | 개발 모드의 로컬 주소만 예외(서버는 `INTEL_TEST_ALLOW_LOOPBACK=1`일 때만 수집, 운영 빌드에서는 불가) |

@@ -12,13 +12,10 @@ import {
   GraduationCap,
   Hammer,
   Image as ImageIcon,
-  Lightbulb,
   MessagesSquare,
   Plus,
-  Scale,
   Send,
   Siren,
-  Sparkles,
   Hourglass,
   Users,
   CalendarPlus,
@@ -39,6 +36,7 @@ import { StatusBadge } from "@/components/projects/status-badge";
 import { ContentTypeIcon } from "@/components/projects/content-type-icon";
 import { SingleBarChart } from "./charts";
 import { MiniCalendar } from "./mini-calendar";
+import { SafetyCards } from "./safety-cards";
 
 const IN_PROGRESS = ["planning", "inProgress", "revisionRequested"];
 const DONE = ["approved", "completed"];
@@ -236,15 +234,7 @@ export function DashboardView() {
             </ul>
           </CardContent>
         </Card>
-        <StageCard icon={Sparkles} title="AI 추천 콘텐츠 주제" stage={4} href="/planner" text="재해사례·법령 개정·계절 위험요인을 분석한 AI 주제 추천은 4단계(콘텐츠 자동 기획)에서 제공됩니다." />
-        <StageCard
-          icon={Siren}
-          title="최근 등록된 산업재해 사례"
-          stage={4}
-          href="/accidents"
-          text={accidents ? `등록된 재해사례 ${accidents}건` : "재해사례 데이터베이스는 4단계에서 제공됩니다. 출처·검증상태가 확인된 사례만 표시합니다."}
-        />
-        <StageCard icon={Scale} title="최근 확인된 법령 개정사항" stage={4} href="/laws" text="국가법령정보센터 등 공식 출처에서 확인된 개정사항만 표시하며, 미검증 정보는 경고와 함께 표시합니다." />
+        <SafetyCards />
       </div>
 
       {can("usage.read") && <AiUsageCard />}
@@ -273,27 +263,6 @@ function ProjectLine({ p, meta }: { p: Project; meta: string }) {
 
 function EmptyHint({ text }: { text: string }) {
   return <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
-}
-
-function StageCard({ icon: Icon, title, text, stage, href }: { icon: typeof Lightbulb; title: string; text: string; stage: number; href: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Icon className="size-4" /> {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Badge variant="secondary" className="mb-2">
-          {stage}단계 예정
-        </Badge>
-        <p className="text-sm text-muted-foreground">{text}</p>
-        <Button asChild variant="link" className="mt-1 h-auto px-0">
-          <Link href={href}>자세히</Link>
-        </Button>
-      </CardContent>
-    </Card>
-  );
 }
 
 const QUICK = [

@@ -67,3 +67,12 @@ describe("Storage", () => {
     await assertFails(uploadBytes(ref(st("admin"), `public/x.png`), png, { contentType: "image/png" }));
   });
 });
+
+describe("Storage 4단계", () => {
+  it("안전보건 자료 첨부: 제작자 이상 문서·이미지, 실행 파일 차단", async () => {
+    await assertSucceeds(uploadBytes(ref(st("creator"), `orgs/${ORG}/knowledge/accidentCases/c1/1/report.pdf`), png, { contentType: "application/pdf" }));
+    await assertFails(uploadBytes(ref(st("viewer"), `orgs/${ORG}/knowledge/accidentCases/c1/1/report.pdf`), png, { contentType: "application/pdf" }));
+    await assertFails(uploadBytes(ref(st("creator"), `orgs/${ORG}/knowledge/accidentCases/c1/1/x.html`), png, { contentType: "text/html" }));
+    await assertFails(uploadBytes(ref(st("outsider"), `orgs/${ORG}/knowledge/x/1/a.png`), png, { contentType: "image/png" }));
+  });
+});

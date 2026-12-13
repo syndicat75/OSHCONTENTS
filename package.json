@@ -29,6 +29,7 @@
     "@radix-ui/react-tooltip": "^1.4.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fast-xml-parser": "^5.12.1",
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "jspdf": "^4.2.1",
