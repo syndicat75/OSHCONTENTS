@@ -4,7 +4,7 @@
  * 사용자가 저장한 템플릿도 같은 방식으로 재사용한다(편집 가능한 레이어 유지).
  */
 import { layerId } from "@/lib/webtoon/layout";
-import type { EditorDoc, EditorLayer, ImageLayer, LogoLayer, RectLayer, TextLayer } from "@/lib/domain/webtoon";
+import type { EditorDoc, EditorLayer, TextLayer } from "@/lib/domain/webtoon";
 import type { TemplateKind } from "@/lib/domain/content";
 
 export interface TemplateColors {
@@ -34,21 +34,10 @@ export interface SlotValues {
   notice?: string | null;
 }
 
-const B = { rotation: 0, locked: false, visible: true } as const;
-const r = Math.round;
+import { image, logo, rect, text } from "./layers";
+import { EDU_BUILTINS } from "./edu-templates";
 
-function text(slot: string | undefined, name: string, x: number, y: number, w: number, h: number, value: string, fontSize: number, o: Partial<TextLayer> = {}): TextLayer {
-  return { ...B, id: layerId("text"), type: "text", name, slot, x: r(x), y: r(y), width: r(w), height: r(h), text: value, fontSize: r(fontSize), fontWeight: "normal", fill: "#111827", align: "left", background: "", ...o };
-}
-function rect(name: string, x: number, y: number, w: number, h: number, fill: string, o: Partial<RectLayer> = {}): RectLayer {
-  return { ...B, id: layerId("rect"), type: "rect", name, x: r(x), y: r(y), width: r(w), height: r(h), fill, stroke: "#000000", strokeWidth: 0, cornerRadius: 0, ...o };
-}
-function image(x: number, y: number, w: number, h: number, name = "메인 이미지"): ImageLayer {
-  return { ...B, id: layerId("image"), type: "image", name, slot: "image", x: r(x), y: r(y), width: r(w), height: r(h), path: "", url: "", fit: "cover" };
-}
-function logo(x: number, y: number, w: number, h: number): LogoLayer {
-  return { ...B, id: layerId("logo"), type: "logo", name: "회사 로고(원본)", slot: "logo", x: r(x), y: r(y), width: r(w), height: r(h), path: "", url: "" };
-}
+const r = Math.round;
 
 /* ---------------- 포스터·안내문 ---------------- */
 
@@ -314,6 +303,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
   { key: "card-soft", kind: "cardnews", name: "부드러운 카드뉴스", description: "밝은 파스텔 배경 · 가운데 정렬", width: 1080, height: 1350, build: card(cardSoft) },
   { key: "thumb-image", kind: "thumbnail", name: "이미지형 썸네일", description: "대표 이미지 위에 제목", width: 1200, height: 630, build: flat(thumbImage) },
   { key: "thumb-color", kind: "thumbnail", name: "색상형 썸네일", description: "브랜드 색 배경 + 이미지", width: 1200, height: 630, build: flat(thumbColor) },
+  ...EDU_BUILTINS,
 ];
 
 export function builtinTemplate(key: string) {

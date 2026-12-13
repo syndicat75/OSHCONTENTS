@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import {
   BookImage,
+  BookOpen,
+  ListChecks,
   CalendarClock,
   CheckCircle2,
   Coins,
@@ -271,6 +273,8 @@ const QUICK = [
   { type: "cardnews", label: "카드뉴스", icon: GalleryHorizontalEnd },
   { type: "education", label: "교육자료", icon: GraduationCap },
   { type: "tbm", label: "TBM", icon: MessagesSquare },
+  { type: "quiz", label: "퀴즈", icon: ListChecks },
+  { type: "ebook", label: "전자책", icon: BookOpen },
 ] as const;
 
 function QuickCreate() {
@@ -278,7 +282,7 @@ function QuickCreate() {
     <div className="flex flex-wrap gap-2" aria-label="빠른 콘텐츠 제작">
       {QUICK.map(({ type, label, icon: Icon }) => (
         <Button key={type} asChild variant="outline" size="sm">
-          <Link href={type === "webtoon" || type === "poster" || type === "cardnews" ? `/${type}?new=1` : `/projects?new=${type}`}>
+          <Link href={`/${type}?new=1`}>
             <Icon /> {label}
           </Link>
         </Button>

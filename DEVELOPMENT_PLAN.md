@@ -1,6 +1,6 @@
 # SAFETY CONTENT STUDIO — 개발 계획서 (DEVELOPMENT_PLAN)
 
-> AI 안전보건 콘텐츠 통합 제작소 · 최종 갱신: 2026-12-13 · 현재 단계: **4단계 완료**
+> AI 안전보건 콘텐츠 통합 제작소 · 최종 갱신: 2026-12-13 · 현재 단계: **5단계 완료**
 >
 > 이 문서는 전체 시스템 설계, 단계별 개발 계획, 구현 현황(완료/미완료/테스트 여부)을 관리한다.
 > 기능을 추가하거나 변경할 때마다 [§12 구현 현황](#12-구현-현황-기능별-완료미완료테스트)을 갱신한다.
@@ -91,6 +91,7 @@
 │   │   │   ├── accidents/ laws/ safety-rules/ hazards/ intel/   # (4단계) 안전보건 정보
 │   │   │   ├── planner/            # (4단계) AI 콘텐츠 기획실(목록·[id] 계획서)
 │   │   │   ├── reviews/            # (4단계) AI 검토 기록(목록·[id] 결과)
+│   │   │   ├── education/ tbm/ quiz/ ebook/   # (5단계) 목록 + [id] 스튜디오
 │   │   │   └── [module]/           # 미구현 메뉴 안내 (단계 표시)
 │   │   └── api/                    # Route Handlers (서버)
 │   │       ├── me/                 # 로그인 부트스트랩·프로필
@@ -98,6 +99,7 @@
 │   │       ├── settings/           # 조직 설정
 │   │       ├── ai/status|test/     # AI 상태·연결 테스트
 │   │       ├── accidents/ laws/ intel/ planner/ reviews/   # (4단계) 추출·법령 API·수집·기획·검토
+│   │       ├── contents/[id]/generate/   # (5단계) 교육자료·TBM·퀴즈·전자책 머리말 AI 생성(제안)
 │   │       └── health/             # 설정 점검
 │   ├── components/
 │   │   ├── ui/                     # shadcn/ui 스타일 기본 컴포넌트
@@ -108,15 +110,20 @@
 │   │   ├── content/                # (3단계) 스튜디오 틀, AI 편집 패널, 이미지·출력 패널, 원소스 배너
 │   │   ├── poster/ cardnews/ publishing/ templates/ osmu/   # (3단계) 제작소별 화면
 │   │   ├── knowledge/              # (4단계) 출처·검증 표시, 개인정보 확인, 전후 비교 공용 컴포넌트
-│   │   └── accidents/ laws/ intel/ planner/ review/   # (4단계) 화면
+│   │   ├── accidents/ laws/ intel/ planner/ review/   # (4단계) 화면
+│   │   ├── education/              # (5단계) 교육자료·TBM·퀴즈 스튜디오, 기본정보 폼(참고자료 익명화), 교육자료 편집기
+│   │   └── ebook/                  # (5단계) 전자책 스튜디오, 수록 콘텐츠 불러오기·렌더링·PDF/EPUB 저장(build.ts)
 │   ├── lib/                        # 클라이언트·공용 모듈
 │   │   ├── auth/                   # roles.ts(권한 매트릭스), auth-provider.tsx
 │   │   ├── config/                 # nav.ts(메뉴), defaults.ts(기본 설정·업로드 정책)
 │   │   ├── data/                   # Firestore 데이터 계층 (projects, brands, storage...)
 │   │   ├── domain/                 # 타입·상수·계절 이슈 (content.ts: 3단계 규격·유형)
 │   │   ├── design/                 # (3단계) 내장 템플릿, 슬롯 채우기·글자 맞춤·비례 조정, 콘텐츠 구성
+│   │   │                           # (5단계) edu-templates.ts(교육 PPT·TBM·전자책 표지), education.ts(슬라이드·TBM·퀴즈 자동 구성, 표 레이어)
 │   │   ├── content/                # (3단계) AI JSON 스키마, 게시 HTML
 │   │   ├── knowledge/              # (4단계) 추출·추천·계획서·검토 AI JSON 스키마
+│   │   ├── export/                 # (5단계) PPTX(pptxgenjs, 편집 가능한 글상자·표·노트), DOCX(docx), 교육 문서 블록
+│   │   ├── ebook/                  # (5단계) 쪽 배치(paginate.ts: 표지·머리말·자동 목차·쪽 번호·판권), EPUB 3(epub.ts)
 │   │   ├── ai/                     # 비용 계산·멱등키 (순수 함수)
 │   │   ├── firebase/               # 클라이언트 SDK 초기화
 │   │   └── validation/             # zod 스키마·업로드 검증
@@ -124,6 +131,7 @@
 │       ├── firebase-admin.ts, auth.ts, api.ts, audit.ts, settings.ts
 │       ├── law-api.ts, safe-fetch.ts, intel.ts   # (4단계) 국가법령정보센터 Open API, SSRF 방지 수집, RSS 해석·중복 제거
 │       ├── knowledge.ts, planner.ts, review.ts  # (4단계) 조직 문서 조회, 기획 문맥, 검토 대상·규칙 점검
+│       ├── education.ts            # (5단계) DB 근거(재해사례·법령·수칙·위험요인) 정리, AI 법령·사례 대조
 │       └── ai/                     # openai.ts, guard.ts(한도·중복), usage.ts(기록)
 ├── tests/unit/                     # 단위 테스트 (vitest)
 ├── tests/rules/                    # Security Rules 테스트 (에뮬레이터)
@@ -161,12 +169,13 @@
 | ✅ `aiUsageLogs/{id}` | feature, kind, model, tokens, imageCount, estimatedCostUsd, costBasis, success, projectId, day, month | → projects, aiJobs | 서버 |
 | ✅ `aiUsageMonthly/{orgId_YYYYMM}` | totalUsd, calls, textCalls, imageGenerations, imageEdits, byModel{}, byProject{} | 월별 집계(원자적 increment) | 서버 |
 | ✅ `auditLogs/{id}` | uid, action, targetType, targetId, details | | 서버 |
-| ✅ `contents/{id}` | projectId(불변), kind(poster/cardnews/publishing, 불변·프로젝트 contentType과 일치), step, title, basics{유형·규격·디자인·템플릿·브랜드·캐릭터 등}, copy(사용자가 적용한 문구), copyMeta{generatedBy, model, verified, revisions[]}, pages[{id, role, label, doc}](≤30), images[{id, path, url, kind, target, prompt, model, quality, size, costUsd}](≤300), reviewChecked, published{url, at, by} | N:1 projects(프로젝트와 함께 생성) | 클라이언트(Rules: 프로젝트 소유자·관리자) + 서버(AI 이미지 추가) |
+| ✅ `contents/{id}` | projectId(불변), kind(poster/cardnews/publishing/education/tbm/quiz/ebook, 불변·프로젝트 contentType과 일치), step, title, basics{유형·규격·디자인·템플릿·브랜드·캐릭터 등}, copy(사용자가 적용한 문구), copyMeta{generatedBy, model, verified, revisions[]}, pages[{id, role, label, doc}](≤60), images[{id, path, url, kind, target, prompt, model, quality, size, costUsd}](≤300), reviewChecked, published{url, at, by} | N:1 projects(프로젝트와 함께 생성) | 클라이언트(Rules: 프로젝트 소유자·관리자) + 서버(AI 이미지 추가) |
+| ✅ `contents` (5단계 유형별 copy) | education: copy=EducationMaterial{lessonPlan, instructorGuide, slides[{layout, title, bullets, notes(강사 설명), minutes, table{headers, rows[{cells}]}, imagePrompt}], hazards[{가능성 1~5, 중대성 1~4, controls}], comparisons, cases[{caseId, fromDb, verified, sourceName}], laws[{obligation, appliesTo, effectiveAt, matchedRefId, verified}], mcq, ox, activities, summary, handout}, finalReview{checks[], by, at} / tbm: copy=TbmSheet{hazards, checks, controls, ppe, emergency, discussion, keyMessage, script[{time, text}]} / quiz: copy={mcq, ox}, basics.educationId / ebook: copy={preface, chapters[{title, items[{type, ref{kind, id, title}, title, text, display}]}], references[{text, url}]}, pages=[표지] | 표 행은 Firestore가 배열 안의 배열을 저장하지 못해 `{cells}` 객체로 저장 | 클라이언트(Rules) |
 | ✅ `webtoonEpisodes/{id}` | projectId(불변), basics{title,series,episodeNo,topic,purpose,audience,brandId,industry,accidentType,style,format,panelCount,tone,basedOnRealAccident}, sources{text(익명화본만), findings, confirmedBy/At, analysis}, characterIds[], backgroundIds[], story, storyVerified, editor{layers[],height,background}, reviewChecked, step, ownerId | N:1 projects (프로젝트 생성 시 함께 생성) | 클라이언트(Rules: 프로젝트 소유자·관리자) + 서버(분석 결과) |
 | ✅ `webtoonPanels/{id}` | episodeId, projectId, order, scene, action, camera, dialogue[{speaker,text}], caption, characterIds[], backgroundId, prompt, promptEdited, images[{id, path, url, prompt, model, mode(generate/edit/upload), costUsd, createdAt}], currentImageId | N:1 episodes | 클라이언트(텍스트) + 서버(AI 이미지 추가) |
 | ✅ `characters/{id}` | name, type, role, personality, speech, appearance(고정 외형), outfit, ppe, images{front,side,back,full,expression}(StoredFile), referencePrompt, isOfficial(관리자만), usageCount | | 클라이언트(Rules) + 서버(AI 참조 이미지) |
 | ✅ `backgrounds/{id}`, `imageAssets/{id}` | name, category, description, tags[], favorite, source, license, file, usageCount | | 클라이언트(Rules: 소유자·관리자, 사용횟수 +1만 누구나) |
-| ✅ `designTemplates/{id}` | kind(webtoon/poster/cardnews/thumbnail), name, description, doc(레이어·슬롯, 이미지·로고·컷 자리는 비움), usageCount | 내장 템플릿은 코드(`src/lib/design/templates.ts`) | 클라이언트(Rules: 작성자·관리자 수정/삭제, 사용횟수 +1만 누구나) |
+| ✅ `designTemplates/{id}` | kind(webtoon/poster/cardnews/thumbnail/education/tbm/ebook), name, description, doc(레이어·슬롯, 이미지·로고·컷 자리는 비움), usageCount | 내장 템플릿은 코드(`src/lib/design/templates.ts`) | 클라이언트(Rules: 작성자·관리자 수정/삭제, 사용횟수 +1만 누구나) |
 | ✅ `topics/{id}` | 원소스 주제: title, topic, industry, accidentType, workType, summary, hazards[], causes[], preventions[], rules[], keyMessage, laws[], notes, version(1부터 +1씩), history[{version, at, by, note, snapshot}](최근 30) | ← projects.sourceRef{kind:"topic", id, title, version} | 클라이언트(Rules: 버전 유지 또는 +1만, 삭제는 관리자) |
 | ✅ `prompts/{id}` | title, kind, body, note, tags[], version, history[{version, body, note, at, by}](최근 50개), favorite, usageCount | | 클라이언트(Rules) |
 | ✅ 공통 `source` (4단계 정보) | org(law/moel/kosha/datago/otherGov/internal/other), orgName, url, publishedAt, effectiveAt, collectedAt, lastVerifiedAt, status(unverified/needsRecheck/verified/outdated), verifiedBy, verifyNote | 출처 기관·원문 URL·게시일·시행일·수집일·최종 검증일·검증 상태 | '검증 완료'는 검토 권한만(Rules) |
@@ -179,7 +188,7 @@
 | ✅ `intelProfiles/{orgId}` | keywords[](≤50) | | 클라이언트(제작자 이상) |
 | ✅ `contentPlans/{id}` | status(draft/planned/started), criteria[], userTopic, industry, accidentType, recommendation{title, topic, reason, contentType, basedOn[{kind, id, title}]}, plan{14개 항목}, planMeta, duplicates[{kind, id, title, score, reasons[]}], duplicateCheckedAt, duplicateDecision{value, targetId, targetTitle, note}, topicId | → topics(planRef) | 클라이언트(Rules: 소유자·관리자) |
 | ✅ `reviewRecords/{id}` | projectId, target{kind, id, title}, overall, summary, items[17]{key, verdict, findings[], suggestion, checks[]}, imagesReviewed, model, costUsd, disclaimer, decisions{항목: {value, note, by, at}} | → projects | 서버만 생성(위·변조 방지), 클라이언트는 decisions만 |
-| ⏳ `educationMaterials/{id}`, `ebooks/{id}` | 산출물 구조·파일 경로 | → projects | 5단계 (홈페이지 게시자료는 `contents`(kind=publishing)로 구현) |
+| ✅ (교육자료·TBM·퀴즈·전자책) | 별도 컬렉션 대신 `contents`(kind=education/tbm/quiz/ebook)로 구현. 산출 파일(PPTX·DOCX·PDF·EPUB)은 브라우저에서 만들고 서버에 저장하지 않음 | → projects | 5단계 |
 | ⏳ `calendarEvents/{id}` | type, date, rrule, reminders[], projectId | | 6단계 |
 | ⏳ `approvalRecords/{id}` | targetId, reviewer, decision | | 6단계 |
 | ⏳ `notifications/{id}` | uid, type, title, read | | 6단계 |
@@ -261,7 +270,8 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | POST | `/api/characters/{id}/image` | ai.generate + 편집 권한 | `{view, style, quality, confirmedEstimateUsd}` 캐릭터 참조 이미지 생성(정면 이미지 참조) | ✅2 |
 | POST | `/api/contents/{id}/copy` | ai.generate + 편집 권한 | `{mode:create\|revise, instruction?, pageIndex?, current?, force}` 포스터 문구 / 카드뉴스 전체·한 페이지 / 게시글 **제안** 반환(저장 안 함). 원소스 주제를 문맥에 포함, 개인정보 잔존 시 422 | ✅3 |
 | POST | `/api/contents/{id}/image` | ai.generate + 편집 권한 | `{target(main·페이지 ID·썸네일 ID), prompt, quality, useReferences, confirmedEstimateUsd}` 이미지 생성(캐릭터 참조 최대 2장, 로고는 사용 안 함) → `images`에 추가. 409(비용 미확인)·402(한도) | ✅3 |
-
+| POST | `/api/contents/{id}/generate` | ai.generate + 편집 권한 | `{mode:create\|revise, instruction?, current?, confirm:true, force}` 교육자료(교안·슬라이드·강사 설명·위험성평가·재해사례·법령·문제·실습·배포용) / TBM / 퀴즈 / 전자책 머리말 **제안** 반환(저장 안 함). 재해사례·법령·수칙·위험요인 DB를 근거로 제공, 법령은 검증된 조문과 정확히 일치할 때만 verified(시행일은 DB 값), 제공하지 않은 사례는 `[가상 예시]`로 강등. 개인정보 잔존 422, confirm 누락 400 | ✅5 |
+| POST | `/api/contents/{id}/image` (5단계 확장) | ai.generate + 편집 권한 | 교육 슬라이드(페이지 ID, 슬라이드 이미지 프롬프트 + 올바른 보호구 문장)·전자책 표지 이미지 | ✅5 |
 | POST | `/api/accidents/extract` | ai.generate | `{text(익명화본), fileName, consent:true}` 사고경위서 → 재해사례 항목 **제안**(자료에 없는 항목은 빈 값=미확인, 날짜 형식 검증). 개인정보 잔존 422 | ✅4 |
 | GET | `/api/laws/search?q=` / `?status=1` | 로그인 | 국가법령정보센터 법령 검색 / 설정 여부. 미설정 503 `LAW_API_NOT_CONFIGURED`(설정 안내) | ✅4 |
 | GET | `/api/laws/law?mst=` | 로그인 | 법령 본문 조문 목록(편·장 제목 제외) | ✅4 |
@@ -275,7 +285,7 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 
 AI 호출 공통 순서: 모델 확인 → 예상 비용 계산 → 사용자가 확인한 금액과 비교(불일치 409 `COST_CONFIRMATION_REQUIRED`) → 월 한도(402) → 중복 실행 방지(`aiJobs`) → 호출 → 저장 → 사용량 기록.
 출력(PNG/JPG/PDF/ZIP/JSON)은 서버 비용 없이 브라우저에서 생성한다.
-| POST | `/api/education/*`, `/api/export/{pptx|docx|epub}` | ai.generate | 교육자료·문서 생성 | 5 |
+| — | (PPTX·DOCX·PDF·EPUB) | — | 서버 API 없이 브라우저에서 생성(pptxgenjs·docx·jsPDF·JSZip). 서버 비용·파일 보관 없음 | ✅5 |
 | POST | `/api/cron/*` | Cron 시크릿 | 예약 작업 처리 | 6 |
 
 CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언트 SDK + Security Rules로 처리한다(서버 왕복 최소화, 실시간 반영).
@@ -387,8 +397,16 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 7. AI 콘텐츠 검토: 17개 항목·5단계 판정, 규칙 점검 병합, 디자인 이미지 포함 선택, 면책 문구, 처리 상태 기록(자동 수정 없음)
 8. 대시보드: 최근 재해사례·법령 개정·AI 추천 주제 카드
 
-### 5단계: 교육 콘텐츠 제작
-교육자료 제작소(교안·강사용·배포용, 위험성평가 5×4), PPTX(편집 가능한 도형·표)·DOCX·PDF 생성, TBM 제작소(3/5/10분, A4 1장), 퀴즈, 전자책(PDF·EPUB).
+### 5단계: 교육 콘텐츠 제작 — ✅ 완료 (2026-12-13)
+1. 안전보건교육자료 제작소: 교육 유형 10종(사용자 지정 포함), 교육명·대상·시간·목적·업종·재해 유형·난이도·방식·슬라이드 수·관련 법령·주제·제외 장비·디자인 템플릿·브랜드, 재해사례 DB 선택(≤3), 참고자료 첨부(텍스트 추출 → 익명화 → 확인 후 익명화본만 저장)
+2. AI 교육자료 **제안** → 적용 → 직접 편집: 교안(학습목표·준비물·시간 계획), 슬라이드(본문과 강사 설명 분리, 12개 레이아웃), 위험요인↔감소대책(5×4 위험성평가), 올바른/불안전 작업 비교, 재해사례(DB 사례/가상 예시 구분), 관련 법령(법적 의무/권고·조문·시행일·적용대상, DB 검증/미검증), 객관식·OX, 실습·토론, 핵심 요약, 근로자 배포용 요약. 교육시간 충족(±15%) 표시
+3. 슬라이드 자동 구성(16:9, Noto Sans KR, 표지 외 하단 중앙 로고, 위험요인=빨강·대책=초록) → 공용 편집기 + 슬라이드별 강사 설명 + 이미지 생성
+4. 최종 검토(법정 교육시간·내용, 법령, 사례, 보호구, 현장 적합성 — 담당자 확인 전 출력 차단, 내용 변경 시 해제), AI 검토(17개 항목)
+5. 출력: PPTX(편집 가능한 글상자·도형·실제 표·발표자 노트), DOCX 5종(교안·강사용·배포용·평가문제/정답·실습토론), PDF·PNG·JPG·JSON, 이 문제로 퀴즈 만들기(AI 호출 없음)
+6. TBM 제작소: 3·5·10분, 작업명·내용·위험요인·확인사항·감소대책·보호구·비상조치·토의사항·핵심 메시지·진행 대본, 참여자 확인란 포함 A4 1장 양식(템플릿 2종) → PDF·DOCX
+7. 퀴즈 제작소: 객관식·OX AI 출제/교육자료에서 가져오기/직접 작성 → 문제지·정답지(A4) PDF·DOCX
+8. 전자책 제작소: 책 정보(제목·부제목·저자·발행기관·판형·머리글/바닥글·쪽 번호·로고·판권), 표지(템플릿·AI 이미지·편집기), 챕터 CRUD·순서 변경, 웹툰·포스터·카드뉴스·교육자료·TBM·퀴즈·재해사례 불러오기(이미지/텍스트/둘 다), 새 글 페이지, AI 머리말 초안, 참고문헌·출처(불러온 자료 출처 자동), 자동 목차·쪽 번호 → 미리보기 → PDF(판형 크기)·EPUB 3. 외부 서점 등록 없음
+9. 연계: 원소스 멀티유즈에서 교육자료·TBM·퀴즈·전자책 생성(주제 자동 입력), 대시보드 빠른 제작, 템플릿(교육 PPT 3·TBM 2·전자책 표지 2 + 사용자 저장), 프롬프트 라이브러리(교육·TBM·퀴즈 수정 지시) 불러오기
 
 ### 6단계: 운영 자동화
 콘텐츠 캘린더(월/주/목록, 반복 일정), 정기 주제 추천, 예약 제작(작업 큐 + Cron, 재시도·중복 방지·취소·이력), Web Push 알림,
@@ -410,7 +428,9 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 법령·사실 정확성 | AI 생성 오류 가능 | 출처 없는 조문·사례는 "미검증" 경고, 최종 검토·전문가 검토 판정 단계 |
 | 실제 API 사용량 조회 | 조직 단위 Usage API는 관리자 키 등 별도 권한 필요 | 응답 usage 기반 예상 비용 기록을 기본으로, 공식 Usage API 연동은 6단계 검토 |
 | Web Push | iOS는 홈 화면에 설치한 PWA에서만 지원 | 브라우저별 권한 확인 후 제공, 미지원 시 앱 내 알림 |
-| EPUB 생성 | 이미지 중심 전자책은 리플로우 제약 | 고정 레이아웃 EPUB 또는 PDF 권장 안내 |
+| EPUB 생성 | 이미지 중심 전자책은 리플로우 제약 | 리플로우 EPUB 3에 그림(긴 웹툰은 쪽 비율로 분할)을 넣고, 판형 그대로 보려면 PDF 권장 |
+| PPTX 편집성 | 편집기 레이어를 PowerPoint 개체로 1:1 변환하기 어려움(말풍선 꼬리·회전·글자 맞춤) | 글상자·사각형·이미지·표는 편집 가능한 개체로, 표 셀 레이어는 실제 PowerPoint 표로 재구성. 말풍선은 사각형+글상자로 근사 |
+| Firestore 배열 제약 | 배열 안의 배열 저장 불가 | 슬라이드 표 행을 `{cells}` 객체로 저장(AI 출력은 서버·클라이언트에서 변환) |
 
 ---
 
@@ -492,8 +512,27 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | AI 콘텐츠 검토(웹툰·포스터·카드뉴스·게시자료): 17개 항목, 5단계 판정, 서버 규칙 점검(개인정보·로고·법령 DB 대조·저작권·이미지 미포함), 디자인 이미지(최대 4장) 포함, 면책 문구, 항목별 처리 상태, 검토 기록 목록 | ✅ | 🧪 E2E(모의 API, 이미지 전송 확인) + 단위 + Rules | AI는 콘텐츠를 수정하지 않음. 교육자료·TBM은 5단계 |
 | 대시보드: 등록 재해사례 수, 최근 재해사례, 최근 확인된 법령 개정, AI 추천 주제 | ✅ | 🧪 E2E | |
 
-### 5~6단계 (미구현)
-요청서 항목 중 1~4단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시(예: "5단계")가 붙어 있다. 검토 및 승인 관리 메뉴는 AI 검토 기록까지(🟡), 승인 워크플로는 6단계.
+### 5단계 (완료)
+| 기능 | 상태 | 테스트 | 비고 |
+|---|:-:|:-:|---|
+| 교육자료 기본정보: 교육 유형 10종·대상·시간·목적·업종·재해 유형·난이도·방식·슬라이드 수·관련 법령·주제·제외 장비·템플릿·디자인·브랜드, 재해사례 DB 선택 | ✅ | 🧪 E2E | |
+| 참고자료 첨부: 파일 텍스트 추출(TXT·PDF·DOCX·PPTX) → 자동 익명화 → 사용자 확인 → 익명화본만 저장, 고위험 개인정보 잔존 시 적용·저장 차단 | ✅ | 단위(익명화) | 파일 선택 경로는 E2E 미포함(수동 확인 대상) |
+| AI 교육자료 생성·수정 지시(비용 확인 → 제안 → 적용), DB 근거 제공, 법령 DB 대조(정확 일치만 검증·시행일 DB 값), 제공하지 않은 사례는 [가상 예시] | ✅ | 🧪 E2E(모의 API: 근거 전달·검증/미검증·가상 예시 확인) + 단위 | |
+| 교육자료 편집(슬라이드·위험성평가 5×4 점수·비교·사례·법령·문제·실습·교안·배포용), 교육시간 충족 표시, 법령 수정 시 검증 해제 | ✅ | 🧪 E2E(일부 탭) + 단위 | 모든 입력 칸의 E2E는 미포함 |
+| 슬라이드 자동 구성(12개 레이아웃, 위험/대책 색 구분, 표지 외 하단 중앙 로고, 이전 이미지 유지) → 편집기·강사 설명·슬라이드 이미지 생성 | ✅ | 🧪 E2E + 단위 | 슬라이드 AI 이미지 생성 버튼은 E2E 미포함(3단계 이미지 경로와 동일 API) |
+| 최종 검토 5개 항목(담당자 확인 전 출력 차단, 내용 변경 시 해제), AI 검토(교육 목적 적합성 포함 17개 항목) | ✅ | 🧪 E2E | AI 검토의 교육자료 대상은 단위(본문 추출)로만 확인 |
+| PPTX(편집 가능한 글상자·도형·표·이미지·발표자 노트, Noto Sans KR) | ✅ | 🧪 E2E(파일 구조) + 단위 | 실제 PowerPoint·Keynote 열기는 이 환경에서 **미검증** |
+| DOCX 5종(교안·강사용·배포용·평가문제/정답·실습토론), TBM·퀴즈 DOCX | ✅ | 🧪 E2E(내용) + 단위 | 실제 Word 열기는 **미검증** |
+| 교육자료 → 퀴즈 만들기(AI 호출 없음) | ✅ | 🧪 E2E | |
+| TBM: 3/5/10분, 10개 항목 + 진행 대본, A4 양식(참여자 확인란 12칸)·템플릿 2종, PDF·DOCX | ✅ | 🧪 E2E + 단위 | |
+| 퀴즈: AI 출제·직접 편집·교육자료에서 가져오기, 문제지·정답지 PDF·DOCX(정답 분리) | ✅ | 🧪 E2E + 단위 | |
+| 전자책: 책 정보·표지(템플릿·편집·AI 이미지)·챕터·순서 변경·불러오기 7종·새 글 페이지·AI 머리말·참고문헌, 자동 목차·쪽 번호·머리글/바닥글·로고·판권, 미리보기 | ✅ | 🧪 E2E + 단위 | 웹툰·포스터·카드뉴스 불러오기는 단위·수동 확인(E2E는 교육자료·재해사례·글 페이지) |
+| 전자책 PDF(판형 크기, 미리보기와 쪽 수 일치)·EPUB 3(mimetype 무압축·OPF·nav·NCX·표지·그림·출처) | ✅ | 🧪 E2E + 단위 | EPUB 검사기(epubcheck)·실제 리더 앱 확인 **미실시** |
+| 원소스 → 교육자료·TBM·퀴즈·전자책(주제 자동 입력), 대시보드 빠른 제작, 템플릿 갤러리·저장, 프롬프트 라이브러리 불러오기 | ✅ | 🧪 E2E(원소스 진입) | 템플릿 저장·프롬프트 불러오기는 수동 확인 |
+| 보안: Rules(새 유형은 같은 유형 프로젝트에만, 슬라이드 ≤60), 서버 권한(ai.generate·편집 권한), 개인정보 422, 비용 확인 누락 400, 열람자 403 | ✅ | 🧪 Rules + E2E | |
+
+### 6단계 (미구현)
+요청서 항목 중 1~5단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시("6단계")가 붙어 있다. 검토 및 승인 관리 메뉴는 AI 검토 기록까지(🟡), 승인 워크플로는 6단계.
 
 ### 2단계 미검증·제약 사항
 - 실제 OpenAI 호출(텍스트·이미지 품질, 캐릭터 일관성, 마스크 편집 지원)은 API Key가 없어 **모의 서버(e2e/mock-openai.mjs)로만 검증**했다. 운영 전 환경설정 → 연결 테스트와 실제 컷 1장 생성으로 확인 필요.
@@ -509,7 +548,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 웹툰 사용자 템플릿은 컷 자리(panel:N) 매핑만 적용하며, 컷 수가 다르면 부족분은 자동 배치로 보충한다.
 - 동시 편집 시 마지막 저장이 우선한다(실시간 공동 편집 없음).
 - 브랜드 로고가 들어간 포스터 출력은 단위 테스트로만 확인했고 E2E에는 포함하지 않았다. 썸네일 사용자 지정 크기 UI, HTML 클립보드 복사, 웹툰 세로형 외 배치 선택 UI도 E2E 미포함.
-- 교육 PPT·TBM·전자책 템플릿은 5단계에서 제공(템플릿 화면에 '예정' 표시).
+- 교육 PPT·TBM·전자책 템플릿은 5단계에서 제공 완료.
 
 ### 4단계 미검증·제약 사항
 - **실제 국가법령정보센터 Open API**는 이 개발 환경에서 law.go.kr 접속이 차단되어 응답 구조를 공개 문서 기준 모의 서버로만 검증했다. 운영 전 `LAW_API_OC` 설정 후 법령 1건 검색·가져오기로 확인 필요(필드명이 다르면 `src/server/law-api.ts` 해석부 조정).
@@ -520,6 +559,15 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 정기 수집·정기 주제 추천·법령 개정 자동 확인은 6단계(예약 작업)에서 제공한다. 현재는 사용자가 버튼을 눌러 실행한다.
 - 재해사례 → 원소스 생성, 법령 개정 이력 간 비교, 수집 자료 파일 업로드, 사고경위서 파일 선택은 E2E에 포함하지 않았다(화면 수동 확인 대상).
 
+### 5단계 미검증·제약 사항
+- 실제 OpenAI 호출(교육자료·TBM·퀴즈·머리말 품질, 교육시간에 맞는 분량)은 **모의 서버로만 검증**했다. 운영 전 30분 교육자료 1건으로 확인 필요. AI는 법정 교육시간·교육내용 충족 여부를 확정하지 않으며, 최종 검토는 담당자가 한다.
+- PPTX·DOCX·EPUB는 파일 구조·내용을 프로그램으로 검사했으나 **PowerPoint·Word·전자책 리더에서 직접 열어 보지 못했다**. 운영 전 각 1개씩 열어 확인 필요. 글꼴은 Noto Sans KR로 지정되며 설치되지 않은 PC에서는 대체 글꼴로 보인다(파일에 글꼴 포함 안 함).
+- PPTX에서 말풍선·회전·그림자는 단순 도형으로 근사되고, 편집기 글자 자동 맞춤은 고정 글자 크기로 저장된다.
+- 교육 슬라이드 표는 행이 많으면 최소 글자 크기에서도 넘칠 수 있어 편집기에서 나누어야 한다(자동 분할 없음).
+- 전자책 이미지 중심 구성은 수록 디자인을 그림으로 넣으므로 EPUB에서 글자 검색·크기 조절이 되지 않는다(텍스트 중심 또는 '그림+글' 선택 가능). 매우 큰 책(수십 개 콘텐츠)은 브라우저 메모리·시간이 많이 든다.
+- 전자책은 출력할 때 수록 콘텐츠의 **최신 내용**을 불러온다(전자책 안에 사본을 저장하지 않음). 삭제된 콘텐츠는 경고 후 빠진다.
+- 정기 교육 일정·예약 제작은 6단계.
+
 ---
 
 ## 13. 테스트 계획
@@ -527,9 +575,9 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 종류 | 명령 | 내용 | 1단계 결과 |
 |---|---|---|---|
 | 정적 검사 | `npm run lint`, `npm run typecheck` | ESLint(react-hooks 포함), TypeScript | 통과 |
-| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치, (4단계) 조문 번호·법령 대조·전후 비교, AI 추출 적용·미확인 상태, URL 정규화·키워드·제목 유사도, RSS/Atom·법령 XML 해석, SSRF(허용 도메인·사설 주소), 중복 검사, 검토 판정 병합·법령 언급 추출, 위험 수준 | 59개 통과 |
-| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인 / 4단계: 재해사례·법령 검증 권한, 수집 자료 서버 생성, 출처 수집 결과, 키워드, 기획 소유권, 검토 기록 위·변조 방지, 안전보건 자료 Storage) | 37개 통과 |
-| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 / 4단계(`e2e/stage4.e2e.mjs`, 모의 OpenAI·법령 DRF·RSS 서버): 키워드→RSS 수집(중복)→SSRF 차단→URL 등록(중복)→사고경위서 익명화·AI 추출→검증→법령 API 가져오기·개정 반영→직접 등록(미검증)→수칙·위험요인→주제 추천(가짜 근거 제거)→계획서(법령 검증 표시)→중복 검사·5가지 선택→제작 시작→포스터 AI 검토(17항목·이미지)→처리 상태→대시보드→열람자 403 | 1단계 23개 + 2단계 21개 + 3단계 20개 + 4단계 20개 통과 |
+| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치, (4단계) 조문 번호·법령 대조·전후 비교, AI 추출 적용·미확인 상태, URL 정규화·키워드·제목 유사도, RSS/Atom·법령 XML 해석, SSRF(허용 도메인·사설 주소), 중복 검사, 검토 판정 병합·법령 언급 추출, 위험 수준, (5단계) 위험성평가·AI 출력 보정·교육시간, 슬라이드 구성(로고·색·배지·표 넘침), PPTX·DOCX 구조, TBM·퀴즈 양식, 전자책 쪽 배치·자동 목차·EPUB 구조, Firestore 저장 형식(배열 중첩 없음) | 81개 통과 |
+| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인 / 4단계: 재해사례·법령 검증 권한, 수집 자료 서버 생성, 출처 수집 결과, 키워드, 기획 소유권, 검토 기록 위·변조 방지, 안전보건 자료 Storage / 5단계: 교육자료·TBM·퀴즈·전자책 유형 일치, 퀴즈 프로젝트, 교육·TBM·전자책 템플릿) | 39개 통과 |
+| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 / 4단계(`e2e/stage4.e2e.mjs`, 모의 OpenAI·법령 DRF·RSS 서버): 키워드→RSS 수집(중복)→SSRF 차단→URL 등록(중복)→사고경위서 익명화·AI 추출→검증→법령 API 가져오기·개정 반영→직접 등록(미검증)→수칙·위험요인→주제 추천(가짜 근거 제거)→계획서(법령 검증 표시)→중복 검사·5가지 선택→제작 시작→포스터 AI 검토(17항목·이미지)→처리 상태→대시보드→열람자 403 / 5단계(`e2e/stage5.e2e.mjs`, 모의 OpenAI): 재해사례·법령 DB→교육자료 AI 생성(근거 전달·법령 검증·가상 예시)→슬라이드·강사 설명→최종 검토 전 차단→PPTX(표·노트·글꼴)·DOCX 5종·PDF→퀴즈 가져오기→TBM A4 PDF·DOCX→퀴즈 AI→전자책(표지·불러오기·머리말·목차)→PDF(A5·쪽 수)·EPUB→원소스 진입→400·422·403 | 1단계 23개 + 2단계 21개 + 3단계 20개 + 4단계 20개 + 5단계 19개 통과 |
 | 빌드 | `npm run build` | 프로덕션 빌드(프리렌더 검증) | 통과 |
 | 수동 | 실제 Firebase/OpenAI 프로젝트 | Google 로그인, 실제 AI 연결 테스트, Vercel 배포 | 사용자 환경 설정 후 수행 필요 |
 
@@ -537,7 +585,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 2단계(수행): OpenAI 모의 서버 기반 E2E, 편집기 레이어·실행취소 E2E, 출력 파일 검증(PNG 크기·PDF 페이지 수·ZIP·JSON). 실제 키 수동 테스트는 운영 환경에서 필요.
 - 3단계(수행): 모의 API 기반 E2E, 출력 파일 검증(PDF 용지 크기·PNG 픽셀·ZIP 구성·HTML 내용).
 - 4단계(수행): 모의 OpenAI·국가법령정보센터·RSS 서버 기반 E2E, 단위(해석·유사도·SSRF), Rules(검증 권한·서버 전용 쓰기).
-- 5단계: PPTX/DOCX/EPUB 산출물 파싱 검증.
+- 5단계(수행): 모의 API 기반 E2E, PPTX/DOCX/EPUB/PDF 산출물 파싱 검증(슬라이드 수·표·노트·문서 내용·용지 크기·쪽 수·EPUB 구조).
 - 6단계: 작업 큐 중복 실행·재시도·취소 테스트, Cron 엔드포인트 인증 테스트.
 
 ### 1단계 테스트 중 발견·수정한 결함
@@ -574,3 +622,12 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 제작자가 검증된 법령을 수정해도 '검증 완료'가 유지될 수 있음 | 저장 시 검증 상태 처리 누락 | 내용이 바뀌면 '재확인 필요'로 낮추고 Rules에서도 검토 권한 없는 '검증 완료' 저장 차단 |
 | 법령 상세 화면 안내 문구 lint 오류(따옴표) | JSX 이스케이프 | 문구 수정 |
 | 개발용 모의 RSS(http://127.0.0.1) 출처를 등록할 수 없음 | 클라이언트가 https만 허용 | 개발 모드의 로컬 주소만 예외(서버는 `INTEL_TEST_ALLOW_LOOPBACK=1`일 때만 수집, 운영 빌드에서는 불가) |
+
+### 5단계 테스트 중 발견·수정한 결함
+| 결함 | 원인 | 조치 |
+|---|---|---|
+| AI 교육자료 [적용]이 저장되지 않음(제안이 그대로 남음) | 슬라이드 표 행(`string[][]`)이 Firestore에서 금지된 '배열 안의 배열' | 표 행을 `{cells}` 객체로 저장, AI 출력·수정 요청 입력을 서버에서 변환, 저장 형식 단위 테스트 추가 |
+| 표 행이 많으면 최소 글자 크기에서도 슬라이드 밖으로 넘침 | 행 높이 자동 축소 한계 | 넘침 여부(`overflow`)를 계산해 표시(단위 테스트), 편집기에서 조정 안내 |
+| PPTX 이미지 맞춤 옵션 타입 오류, 템플릿 헬퍼 생성 오류, 쪽 배치 필터 타입 오류 | 라이브러리 타입·코드 생성 실수 | 로고는 contain·그림은 cover로 단순화, 헬퍼 정리 |
+| 1단계 E2E가 '교육자료 빠른 제작 = 프로젝트 대화상자', '교육자료 = 개발 예정'을 전제 | 5단계로 교육자료가 실제 제작소가 됨 | 빠른 제작 링크(/education?new=1) 확인 후 프로젝트 관리 경로로 생성, 개발 예정 확인은 통계(6단계) 기준으로 변경 |
+| E2E에서 같은 test-id가 2개 잡힘(숨김 상태의 이전 화면), 한글 다운로드 파일명이 'download'로 보고됨 | Next.js 16 라우트 보존(Activity), 헤드리스 Chromium의 파일명 보고 방식 | 테스트는 보이는 요소만 선택하고 파일은 이름 대신 내용으로 검증(앱 동작 문제 아님) |

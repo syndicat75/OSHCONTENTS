@@ -13,7 +13,7 @@ import { notifyError } from "@/lib/notify";
 import type { Project } from "@/lib/domain/types";
 import { Button } from "@/components/ui/button";
 
-export const STUDIO_CONTENT_TYPES = ["webtoon", "poster", "cardnews", "publishing"] as const;
+export const STUDIO_CONTENT_TYPES = ["webtoon", "poster", "cardnews", "publishing", "education", "tbm", "quiz", "ebook"] as const;
 
 /** 프로젝트 → 해당 제작소 열기(연결된 제작 데이터가 없으면 소유자·관리자가 새로 연결) */
 export function OpenStudioButton({ project, canEdit }: { project: Project; canEdit: boolean }) {

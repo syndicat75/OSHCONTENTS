@@ -122,7 +122,7 @@ export const POST = handler(async (req: Request, ctx: RouteContext<"/api/content
       schema = { name: "cardnews_page", schema: CARD_PAGE_JSON_SCHEMA };
       maxOutputTokens = 1500;
     }
-  } else {
+  } else if (c.kind === "publishing") {
     const b = c.basics;
     const src = await publishingSource(s, b.sourceKind, b.sourceId);
     instructions = PUBLISHING_INSTRUCTIONS;
@@ -138,6 +138,8 @@ export const POST = handler(async (req: Request, ctx: RouteContext<"/api/content
     schema = { name: "publishing_post", schema: PUBLISHING_POST_JSON_SCHEMA };
     maxOutputTokens = 5000;
     current = body.current ? PublishingPostSchema.parse(body.current) : c.copy;
+  } else {
+    throw new ApiError(400, "UNSUPPORTED_KIND", "이 콘텐츠는 교육 콘텐츠 생성 기능을 사용합니다.", "교육자료·TBM·퀴즈·전자책 화면의 AI 생성 버튼을 이용하세요.");
   }
 
   let input = context;
@@ -165,7 +167,7 @@ export const POST = handler(async (req: Request, ctx: RouteContext<"/api/content
     if (c.kind === "publishing") return NextResponse.json({ copy: parseJsonOutput(r.text, PublishingPostSchema), model: r.model, cached: r.cached });
     if (body.pageIndex !== undefined) return NextResponse.json({ page: parseJsonOutput(r.text, CardPageOutputSchema).page, pageIndex: body.pageIndex, model: r.model, cached: r.cached });
     const out = parseJsonOutput(r.text, CardnewsCopySchema);
-    return NextResponse.json({ copy: out.pages, model: r.model, cached: r.cached, countMatches: out.pages.length === (c.basics.roles?.length ?? 0) });
+    return NextResponse.json({ copy: out.pages, model: r.model, cached: r.cached, countMatches: out.pages.length === (c.kind === "cardnews" ? (c.basics.roles?.length ?? 0) : 0) });
   } catch (e) {
     if (e instanceof ApiError) throw e;
     throw new ApiError(502, "AI_OUTPUT_INVALID", `AI 결과를 해석하지 못했습니다: ${(e as Error).message}`, "다시 생성하세요. 반복되면 모델 설정을 확인하세요.");

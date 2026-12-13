@@ -1,7 +1,7 @@
 /**
  * 콘텐츠 문구·이미지·브랜드를 템플릿에 채워 디자인 페이지를 만든다(순수 함수).
  */
-import { buildFromBuiltin, DEFAULT_COLORS, fillSlots, scaleDoc, withFreshIds, type FileRef, type SlotValues, type TemplateColors } from "./templates";
+import { buildFromBuiltin, builtinTemplate, DEFAULT_COLORS, fillSlots, scaleDoc, withFreshIds, type FileRef, type SlotValues, type TemplateColors } from "./templates";
 import { layerId } from "@/lib/webtoon/layout";
 import type { BrandProfile } from "@/lib/domain/types";
 import type { EditorDoc } from "@/lib/domain/webtoon";
@@ -21,14 +21,17 @@ export function brandSlots(brand?: BrandProfile | null): Pick<SlotValues, "logo"
   };
 }
 
+const TEMPLATE_FALLBACK: Partial<Record<TemplateKind, string>> = { cardnews: "card-clean", thumbnail: "thumb-image", education: "edu-clean", tbm: "tbm-standard", ebook: "ebook-classic" };
+
 /** 템플릿 키(내장 또는 tpl:ID)로 빈 디자인 문서를 만든다 */
 export function templateDoc(key: string, kind: TemplateKind, W: number, H: number, colors: TemplateColors, userTemplates: DesignTemplate[], role?: string): EditorDoc {
   if (key.startsWith("tpl:")) {
     const t = userTemplates.find((x) => x.id === key.slice(4) && x.kind === kind);
     if (t) return scaleDoc(withFreshIds(t.doc), W, H);
   }
-  const fallback = kind === "cardnews" ? "card-clean" : kind === "thumbnail" ? "thumb-image" : "poster-classic";
-  return buildFromBuiltin(key.startsWith("tpl:") ? fallback : key || fallback, W, H, colors, role);
+  const fallback = TEMPLATE_FALLBACK[kind] ?? "poster-classic";
+  const builtin = !key || key.startsWith("tpl:") || builtinTemplate(key)?.kind !== kind ? fallback : key;
+  return buildFromBuiltin(builtin, W, H, colors, role);
 }
 
 export function posterSlots(copy: PosterCopy | null, basics: PosterBasics, brand: BrandProfile | null, image?: FileRef | null): SlotValues {

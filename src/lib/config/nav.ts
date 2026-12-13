@@ -26,6 +26,7 @@ import {
   Coins,
   Settings,
   Shuffle,
+  ListChecks,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/roles";
@@ -60,9 +61,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: "webtoon", label: "AI 웹툰 제작소", href: "/webtoon", icon: BookImage, stage: 2, status: "available", summary: "기본정보 → 자료 → 캐릭터 → 스토리 → 콘티 → 이미지 → 편집 → 출력" },
       { key: "poster", label: "AI 포스터 제작소", href: "/poster", icon: ImageIcon, stage: 3, status: "available", summary: "안전보건 포스터 AI 제안 및 편집, A3·A4 출력" },
       { key: "cardnews", label: "AI 카드뉴스 제작소", href: "/cardnews", icon: GalleryHorizontalEnd, stage: 3, status: "available", summary: "주제 하나로 여러 장의 카드뉴스 제작" },
-      { key: "education", label: "안전보건교육자료 제작소", href: "/education", icon: GraduationCap, stage: 5, status: "planned", summary: "교안·PPTX·DOCX·평가문제 생성" },
-      { key: "tbm", label: "TBM 자료 제작소", href: "/tbm", icon: MessagesSquare, stage: 5, status: "planned", summary: "3·5·10분 TBM 자료 및 A4 출력" },
-      { key: "ebook", label: "안전보건 전자책 제작소", href: "/ebook", icon: BookOpen, stage: 5, status: "planned", summary: "기존 콘텐츠를 묶어 PDF·EPUB 전자책 생성" },
+      { key: "education", label: "안전보건교육자료 제작소", href: "/education", icon: GraduationCap, stage: 5, status: "available", summary: "교안·슬라이드·강사 설명·평가문제 생성, PPTX·DOCX·PDF 출력" },
+      { key: "tbm", label: "TBM 자료 제작소", href: "/tbm", icon: MessagesSquare, stage: 5, status: "available", summary: "3·5·10분 TBM 내용·진행 대본, 참여자 확인란 A4 출력" },
+      { key: "quiz", label: "안전보건 퀴즈 제작소", href: "/quiz", icon: ListChecks, stage: 5, status: "available", summary: "객관식·OX 문제 출제·편집, 문제지·정답지 출력" },
+      { key: "ebook", label: "안전보건 전자책 제작소", href: "/ebook", icon: BookOpen, stage: 5, status: "available", summary: "기존 콘텐츠를 묶어 PDF·EPUB 전자책 생성" },
       { key: "publishing", label: "홈페이지 게시자료 제작소", href: "/publishing", icon: Globe, stage: 3, status: "available", summary: "게시글·썸네일·HTML·ZIP 패키지 생성" },
     ],
   },

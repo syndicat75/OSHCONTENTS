@@ -15,6 +15,7 @@ import {
   type PublishingBasics,
 } from "@/lib/domain/content";
 import type { WebtoonEpisode, WebtoonPanel } from "@/lib/domain/webtoon";
+import type { EbookBasics, EducationBasics, QuizBasics, TbmBasics } from "@/lib/domain/education";
 
 /* =====================================================================
  * 3단계 콘텐츠(contents 컬렉션): 포스터·카드뉴스·홈페이지 게시자료
@@ -63,7 +64,92 @@ export const DEFAULT_PUBLISHING_BASICS: PublishingBasics = {
   board: "",
 };
 
-type BasicsOf<K extends ContentKind> = K extends "poster" ? PosterBasics : K extends "cardnews" ? CardnewsBasics : PublishingBasics;
+export const DEFAULT_EDUCATION_BASICS: EducationBasics = {
+  title: "",
+  eduType: "worker-regular",
+  customType: "",
+  audience: "생산직 근로자",
+  durationMin: 30,
+  purpose: "",
+  industry: "",
+  accidentType: "",
+  difficulty: "intermediate",
+  method: "mixed",
+  slideCount: 14,
+  lawsNote: "",
+  topic: "",
+  excluded: "",
+  references: "",
+  referenceNames: [],
+  caseIds: [],
+  templateKey: "edu-clean",
+  design: "illustration",
+  brandId: null,
+};
+
+export const DEFAULT_TBM_BASICS: TbmBasics = {
+  title: "",
+  workName: "",
+  workContent: "",
+  durationMin: 5,
+  date: "",
+  location: "",
+  team: "",
+  leader: "",
+  industry: "",
+  accidentType: "",
+  equipment: "",
+  hazardsHint: "",
+  participantRows: 12,
+  templateKey: "tbm-standard",
+  brandId: null,
+  educationId: null,
+};
+
+export const DEFAULT_QUIZ_BASICS: QuizBasics = {
+  title: "",
+  topic: "",
+  audience: "근로자",
+  industry: "",
+  accidentType: "",
+  difficulty: "intermediate",
+  mcqCount: 5,
+  oxCount: 5,
+  educationId: null,
+  brandId: null,
+};
+
+export const DEFAULT_EBOOK_BASICS: EbookBasics = {
+  title: "",
+  subtitle: "",
+  author: "",
+  publisher: "",
+  mode: "image",
+  trim: "A5",
+  header: "",
+  footer: "",
+  pageNumbers: true,
+  showLogo: true,
+  publishedAt: new Date().toISOString().slice(0, 10),
+  edition: "초판 1쇄",
+  copyright: "이 책의 내용은 사내 안전보건 교육 목적으로만 사용할 수 있습니다.",
+  brandId: null,
+  coverTemplate: "ebook-classic",
+};
+
+export type BasicsOf<K extends ContentKind> = K extends "poster"
+  ? PosterBasics
+  : K extends "cardnews"
+    ? CardnewsBasics
+    : K extends "publishing"
+      ? PublishingBasics
+      : K extends "education"
+        ? EducationBasics
+        : K extends "tbm"
+          ? TbmBasics
+          : K extends "quiz"
+            ? QuizBasics
+            : EbookBasics;
 
 function contentData<K extends ContentKind>(profile: UserProfile, kind: K, projectId: string, basics: BasicsOf<K>) {
   return {
@@ -88,13 +174,15 @@ function contentData<K extends ContentKind>(profile: UserProfile, kind: K, proje
   };
 }
 
-function projectTopic(kind: ContentKind, basics: PosterBasics | CardnewsBasics | PublishingBasics) {
-  return "topic" in basics ? basics.topic : kind === "publishing" ? "홈페이지 게시" : "";
+function projectTopic(kind: ContentKind, basics: BasicsOf<ContentKind>) {
+  if ("topic" in basics) return basics.topic;
+  if ("workName" in basics) return basics.workName;
+  return kind === "publishing" ? "홈페이지 게시" : kind === "ebook" ? "전자책" : "";
 }
 
 /** 새 콘텐츠: 콘텐츠 제작 이력(프로젝트)과 함께 생성 */
 export async function createContent<K extends ContentKind>(profile: UserProfile, kind: K, basics: BasicsOf<K>, extra: { sourceRef?: Project["sourceRef"] } = {}): Promise<string> {
-  const b = basics as PosterBasics & PublishingBasics;
+  const b = basics as Partial<PosterBasics>;
   const projectId = await createProject(
     profile,
     {
@@ -124,13 +212,23 @@ export async function createContent<K extends ContentKind>(profile: UserProfile,
 export async function createContentForProject(profile: UserProfile, p: Project): Promise<string> {
   const kind = p.contentType as ContentKind;
   const { db } = firebase();
-  const base =
+  const common = { title: p.title || p.name, brandId: p.brandId };
+  const topical = { ...common, topic: p.topic, industry: p.industry, accidentType: p.accidentType };
+  const base: BasicsOf<ContentKind> =
     kind === "poster"
-      ? { ...DEFAULT_POSTER_BASICS, title: p.title || p.name, topic: p.topic, industry: p.industry, accidentType: p.accidentType, brandId: p.brandId }
+      ? { ...DEFAULT_POSTER_BASICS, ...topical }
       : kind === "cardnews"
-        ? { ...DEFAULT_CARDNEWS_BASICS, title: p.title || p.name, topic: p.topic, industry: p.industry, accidentType: p.accidentType, brandId: p.brandId }
-        : { ...DEFAULT_PUBLISHING_BASICS, title: p.title || p.name, brandId: p.brandId };
-  const ref = await addDoc(collection(db, "contents"), contentData(profile, kind, p.id, base as BasicsOf<typeof kind>));
+        ? { ...DEFAULT_CARDNEWS_BASICS, ...topical }
+        : kind === "education"
+          ? { ...DEFAULT_EDUCATION_BASICS, ...topical }
+          : kind === "quiz"
+            ? { ...DEFAULT_QUIZ_BASICS, ...topical }
+            : kind === "tbm"
+              ? { ...DEFAULT_TBM_BASICS, ...common, workName: p.topic, industry: p.industry, accidentType: p.accidentType }
+              : kind === "ebook"
+                ? { ...DEFAULT_EBOOK_BASICS, ...common }
+                : { ...DEFAULT_PUBLISHING_BASICS, ...common };
+  const ref = await addDoc(collection(db, "contents"), contentData(profile, kind, p.id, base));
   return ref.id;
 }
 

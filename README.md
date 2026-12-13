@@ -3,7 +3,7 @@
 산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 웹앱에서 수행하는 AI 기반 콘텐츠 통합 제작 플랫폼입니다.
 
 - 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
-- 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
+- 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토)·5단계(교육자료·TBM·퀴즈·전자책) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
 - 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 
 > ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
@@ -23,7 +23,7 @@
 | AI 기반 | 서버 전용 AI 게이트웨이(예상 비용 → 월 한도 → 중복 실행 방지 → 호출 → 사용량 기록), AI 사용량 화면 |
 | 기타 | 사이드바 접기·모바일 메뉴, 라이트/다크 모드, 반응형, PWA 설치, 미구현 메뉴의 단계 안내 |
 
-## 2~4단계에서 추가된 기능
+## 2~5단계에서 추가된 기능
 
 | 영역 | 기능 |
 |---|---|
@@ -41,8 +41,12 @@
 | AI 콘텐츠 기획실 | 추천 기준 14개 + 직접 입력 → DB 근거 기반 주제 추천(없는 근거 자동 제거) → 14개 항목 제작 계획서(법령 후보 DB 검증 표시) → **중복 검사(이유·5가지 선택)** → 제작 시작(원소스) |
 | AI 콘텐츠 검토 | 웹툰·포스터·카드뉴스·게시자료를 17개 항목·5단계 판정(이상 없음/확인 필요/수정 권장/전문가 검토 필요/중요 오류)으로 검토, 디자인 이미지 포함 선택, **면책 문구**, 항목별 처리 상태 기록(**자동 수정 없음**) |
 | 대시보드 | 최근 재해사례·최근 확인된 법령 개정·AI 추천 주제 카드 |
+| 안전보건교육자료 제작소(5단계) | 교육 유형 10종, 교육시간·대상·목적·난이도·방식·관련 법령·제외 장비 설정, 재해사례 DB 선택, 참고자료(익명화 후 확인), AI가 교안·슬라이드(본문/강사 설명 분리)·위험요인↔감소대책(**5×4 위험성평가**)·올바른/불안전 작업 비교·재해사례(DB 사례/**가상 예시** 구분)·관련 법령(**법적 의무/권고·조문·시행일·적용대상, DB 검증/미검증**)·객관식/OX·실습/토론·핵심 요약·배포용 요약을 **제안** → 적용·편집, 교육시간 충족 표시, 슬라이드 자동 구성(표지 외 하단 중앙 로고), **최종 검토 후 출력**: PPTX(편집 가능한 글상자·표·발표자 노트)·DOCX 5종·PDF |
+| TBM 자료 제작소 | 3·5·10분, 위험요인·작업 전 확인·감소대책·보호구·비상조치·토의·핵심 메시지·진행 대본, 참여자 확인란 포함 **A4 1장** 양식 → PDF·DOCX |
+| 안전보건 퀴즈 제작소 | 객관식·OX AI 출제/교육자료에서 가져오기(AI 호출 없음)/직접 작성, 문제지·정답지 PDF·DOCX |
+| 안전보건 전자책 제작소 | 책 정보·표지·저자·발행기관·머리말(AI 초안)·챕터·웹툰/포스터/카드뉴스/교육자료/TBM/퀴즈/재해사례 불러오기·새 글 페이지·순서 변경·참고문헌/출처·판권, **자동 목차·쪽 번호**·머리글/바닥글·로고, 이미지/텍스트 중심 → **PDF·EPUB**(외부 서점 등록 없음) |
 
-교육자료·TBM·전자책·퀴즈(5단계), 캘린더·예약 제작·승인 워크플로(6단계)는 사이드바에 단계가 표시됩니다.
+캘린더·예약 제작·승인 워크플로(6단계)는 사이드바에 단계가 표시됩니다.
 
 ---
 
@@ -150,6 +154,14 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 - 사고경위서·기획 주제·검토 대상은 외부 AI 전송 전 익명화·확인 절차를 거치며, 서버에서 주민번호·연락처 등이 남아 있으면 전송을 차단합니다.
 - AI 검토 결과는 참고용이며 법적 적합성·안전성을 보증하지 않습니다. AI는 콘텐츠를 수정하지 않으며, 담당자가 제작 화면에서 직접 고친 뒤 처리 상태를 기록합니다.
 
+### 교육자료·TBM·퀴즈·전자책(5단계) 사용 시 참고
+- 추가 환경변수는 없습니다. AI 생성은 기존 `OPENAI_API_KEY`·텍스트 모델 설정을 사용하고, PPTX·DOCX·PDF·EPUB는 **브라우저에서** 만들어 서버 비용이 들지 않습니다.
+- AI 결과는 **제안**이며 [적용]해야 저장됩니다. AI는 법정 교육시간·교육내용 충족 여부를 확정하지 않으며, 교육자료는 [최종 검토] 5개 항목을 담당자가 확인해야 내려받을 수 있습니다(내용을 고치면 다시 검토).
+- 법령은 법령 DB의 '검증 완료' 조문과 정확히 일치할 때만 '검증'으로, 재해사례는 기본정보에서 고른 DB 사례만 'DB 사례'로 표시됩니다. 나머지는 '미검증'·'[가상 예시]'로 표시되니 원문을 확인하세요. 정확도를 높이려면 4단계 법령 DB에 관련 조문을 먼저 가져오세요.
+- 참고자료(사내자료·사고경위서)는 자동 익명화 후 사용자가 확인해야 적용되며, **원문은 저장되지 않습니다**.
+- PPTX·DOCX 글꼴은 Noto Sans KR입니다. 발표 PC에 글꼴이 없으면 대체 글꼴로 보이므로 [Google Fonts](https://fonts.google.com/noto/specimen/Noto+Sans+KR)에서 설치를 권장합니다.
+- 전자책은 출력할 때 수록 콘텐츠의 최신 내용을 불러옵니다. 이미지 중심 EPUB은 글자 검색·크기 조절이 되지 않으므로 필요하면 '텍스트 중심' 또는 '그림+글'을 선택하세요.
+
 ## Vercel 배포
 
 1. GitHub 저장소를 Vercel에 Import (Framework: Next.js, 기본 빌드 명령 그대로).
@@ -175,17 +187,17 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 | `npm run test:unit` | 단위 테스트 |
 | `npm run test:rules` | Firestore·Storage 보안 규칙 테스트(에뮬레이터 자동 실행, Java 필요) |
 | `npm test` | 단위 + 규칙 테스트 |
-| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1~4단계. 2~4단계는 OpenAI·국가법령정보센터·RSS 모의 서버 사용·과금 없음. `E2E_ONLY=stage4`처럼 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
+| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1~5단계. 2~5단계는 OpenAI·국가법령정보센터·RSS 모의 서버 사용·과금 없음. `E2E_ONLY=stage5`처럼 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
 
 ---
 
 ## 프로젝트 구조 요약
 
 ```
-src/app/(app)/*      인증 후 화면 (dashboard, projects, webtoon, poster, cardnews, publishing, templates, osmu, accidents, laws, safety-rules, hazards, intel, planner, reviews, …, [module])
+src/app/(app)/*      인증 후 화면 (dashboard, projects, webtoon, poster, cardnews, publishing, templates, osmu, accidents, laws, safety-rules, hazards, intel, planner, reviews, education, tbm, quiz, ebook, …, [module])
 src/app/api/*        서버 API (토큰·권한 검증)
-src/components/*     UI·레이아웃·공용 컴포넌트, design/(공용 디자인 편집기·렌더러), content/(포스터·카드뉴스·게시자료 공용)
-src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증, design/(템플릿·슬롯 채우기), content/(AI 스키마·게시 HTML)
+src/components/*     UI·레이아웃·공용 컴포넌트, design/(공용 디자인 편집기·렌더러), content/(포스터·카드뉴스·게시자료 공용), education/(교육자료·TBM·퀴즈), ebook/(전자책)
+src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증, design/(템플릿·슬롯 채우기), content/(AI 스키마·게시 HTML), export/(PPTX·DOCX), ebook/(쪽 배치·EPUB)
 src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이, 법령 API, SSRF 방지 수집, 기획·검토)
 firestore.rules      Firestore 보안 규칙     storage.rules   Storage 보안 규칙
 tests/ e2e/          단위·규칙·E2E 테스트

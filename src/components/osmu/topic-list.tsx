@@ -81,9 +81,8 @@ export function TopicList() {
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           {OSMU_OUTPUTS.map((o) => (
-            <Badge key={o.key} variant={o.stage <= 3 ? "secondary" : "outline"}>
+            <Badge key={o.key} variant="secondary">
               {o.label}
-              {o.stage > 3 ? ` · ${o.stage}단계 예정` : ""}
             </Badge>
           ))}
         </CardContent>

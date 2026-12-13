@@ -695,7 +695,7 @@ export const REVIEW_DECISIONS: { value: ReviewDecision; label: string }[] = [
   { value: "dismissed", label: "해당 없음" },
 ];
 
-export type ReviewTargetKind = "webtoon" | "poster" | "cardnews" | "publishing";
+export type ReviewTargetKind = "webtoon" | "poster" | "cardnews" | "publishing" | "education" | "tbm" | "quiz" | "ebook";
 
 export interface ReviewRecord {
   id: string;

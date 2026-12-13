@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const REVIEWABLE_TYPES = ["webtoon", "poster", "cardnews", "publishing"];
+export const REVIEWABLE_TYPES = ["webtoon", "poster", "cardnews", "publishing", "education", "tbm", "quiz", "ebook"];
 const MAX_IMAGES = 4;
 const MAX_SIDE = 1024;
 

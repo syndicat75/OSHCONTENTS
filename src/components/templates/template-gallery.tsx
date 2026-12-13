@@ -23,14 +23,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { DesignCanvas } from "@/components/design/design-canvas";
 
-const CREATE_PATH: Record<TemplateKind, string> = { webtoon: "/webtoon?new=1", poster: "/poster?new=1", cardnews: "/cardnews?new=1", thumbnail: "/publishing?new=1" };
-
-/** 5단계에서 제공할 템플릿(요청서 §20) */
-const PLANNED = [
-  { name: "안전보건교육 PPT", note: "5단계 · 교육자료 제작소" },
-  { name: "TBM 자료", note: "5단계 · TBM 자료 제작소" },
-  { name: "전자책 표지·본문", note: "5단계 · 전자책 제작소" },
-];
+const CREATE_PATH: Record<TemplateKind, string> = {
+  webtoon: "/webtoon?new=1",
+  poster: "/poster?new=1",
+  cardnews: "/cardnews?new=1",
+  thumbnail: "/publishing?new=1",
+  education: "/education?new=1",
+  tbm: "/tbm?new=1",
+  ebook: "/ebook?new=1",
+};
 
 function fakePanels(n: number): WebtoonPanel[] {
   return Array.from({ length: n }, (_, i) => ({ id: `sample${i}`, order: i, scene: "", dialogue: [{ speaker: "", text: i % 2 ? "안전모 착용!" : "" }], images: [], currentImageId: null }) as unknown as WebtoonPanel);
@@ -104,7 +105,7 @@ export function TemplateGallery() {
                             <CardDescription className="text-xs">{t.description}</CardDescription>
                           </CardHeader>
                           <CardContent className="space-y-2">
-                            <Preview doc={builtinPreview(t.key, t.kind === "cardnews" ? "cover" : undefined)} />
+                            <Preview doc={builtinPreview(t.key, t.kind === "cardnews" || t.kind === "education" ? "cover" : undefined)} />
                             <Button asChild size="sm" className="w-full">
                               <Link href={`${CREATE_PATH[t.kind]}&template=${t.key}`}>이 템플릿으로 만들기</Link>
                             </Button>
@@ -163,18 +164,6 @@ export function TemplateGallery() {
           );
         })}
       </Tabs>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">개발 예정 템플릿</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {PLANNED.map((p) => (
-            <Badge key={p.name} variant="outline">
-              {p.name} · {p.note}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
       {edit && <RenameDialog t={edit} onClose={() => setEdit(null)} />}
       <ConfirmDialog
         open={Boolean(del)}

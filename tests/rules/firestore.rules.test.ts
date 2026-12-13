@@ -305,7 +305,7 @@ describe("3단계: 콘텐츠·템플릿·원소스", () => {
     await assertSucceeds(updateDoc(doc(db("manager"), "contents", "ct1"), { reviewChecked: true }));
     await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { kind: "cardnews" }));
     await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { projectId: "p-card" }));
-    await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { pages: Array(31).fill({}) }));
+    await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { pages: Array(61).fill({}) }));
     // 읽기·삭제
     await assertSucceeds(getDoc(doc(db("reviewer"), "contents", "ct1")));
     await assertFails(getDoc(doc(db("outsider"), "contents", "ct1")));
@@ -416,5 +416,34 @@ describe("4단계: 안전보건 정보·기획·검토", () => {
     await assertSucceeds(updateDoc(doc(db("reviewer"), "reviewRecords", "r1"), { decisions: { privacy: { value: "fixed" } } }));
     await assertFails(updateDoc(doc(db("creator"), "reviewRecords", "r1"), { overall: "ok" }));
     await assertFails(updateDoc(doc(db("viewer"), "reviewRecords", "r1"), { decisions: {} }));
+  });
+});
+
+/* ---------------- 5단계: 교육자료·TBM·퀴즈·전자책 ---------------- */
+describe("5단계: 교육 콘텐츠", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const a = ctx.firestore();
+      for (const k of ["education", "tbm", "quiz", "ebook"]) await setDoc(doc(a, "projects", `p-${k}`), project("creator", { contentType: k }));
+    });
+  });
+
+  it("교육자료·TBM·퀴즈·전자책 콘텐츠는 같은 유형의 프로젝트에만 연결", async () => {
+    for (const k of ["education", "tbm", "quiz", "ebook"]) {
+      await assertSucceeds(setDoc(doc(db("creator"), "contents", `c-${k}`), content("creator", `p-${k}`, k)));
+      await assertFails(setDoc(doc(db("creator2"), "contents", `c2-${k}`), content("creator2", `p-${k}`, k)));
+    }
+    await assertFails(setDoc(doc(db("creator"), "contents", "c-x"), content("creator", "p-education", "tbm")));
+    await assertFails(setDoc(doc(db("creator"), "contents", "c-y"), content("creator", "p-quiz", "worksheet")));
+    // 교육 슬라이드는 60장까지
+    await assertSucceeds(updateDoc(doc(db("creator"), "contents", "c-education"), { pages: Array(60).fill({}) }));
+    await assertFails(updateDoc(doc(db("creator"), "contents", "c-education"), { pages: Array(61).fill({}) }));
+    await assertFails(updateDoc(doc(db("viewer"), "contents", "c-tbm"), { step: "sheet" }));
+  });
+
+  it("퀴즈 프로젝트 생성 허용, 교육·TBM·전자책 템플릿 저장", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "projects", "p-quiz2"), project("creator", { contentType: "quiz" })));
+    for (const k of ["education", "tbm", "ebook"]) await assertSucceeds(setDoc(doc(db("creator"), "designTemplates", `tp-${k}`), template("creator", { kind: k })));
+    await assertFails(setDoc(doc(db("creator"), "designTemplates", "tp-quiz"), template("creator", { kind: "quiz" })));
   });
 });

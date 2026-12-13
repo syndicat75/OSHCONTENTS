@@ -104,6 +104,9 @@ export const PROMPT_KINDS = [
   { value: "style", label: "그림체" },
   { value: "character", label: "캐릭터" },
   { value: "edit", label: "부분 수정" },
+  { value: "education", label: "교육자료 수정 지시" },
+  { value: "tbm", label: "TBM 수정 지시" },
+  { value: "quiz", label: "퀴즈 수정 지시" },
   { value: "other", label: "기타" },
 ] as const;
 

@@ -5,6 +5,7 @@ export const CONTENT_TYPES = [
   { value: "cardnews", label: "카드뉴스" },
   { value: "education", label: "안전보건교육자료" },
   { value: "tbm", label: "TBM 자료" },
+  { value: "quiz", label: "안전보건 퀴즈" },
   { value: "ebook", label: "전자책" },
   { value: "publishing", label: "홈페이지 게시자료" },
   { value: "other", label: "기타" },

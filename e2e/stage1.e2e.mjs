@@ -112,8 +112,10 @@ try {
   });
 
   let projectUrl = "";
-  await step("빠른 제작 버튼으로 프로젝트 생성", async () => {
-    await page.getByRole("link", { name: "교육자료", exact: true }).click();
+  await step("프로젝트 관리에서 교육자료 프로젝트 생성", async () => {
+    // 5단계부터 대시보드 '교육자료' 빠른 제작은 교육자료 제작소로 연결되므로 프로젝트 관리 경로로 생성한다
+    assert((await page.getByRole("link", { name: "교육자료", exact: true }).getAttribute("href")) === "/education?new=1", "빠른 제작 링크 이상");
+    await page.goto(`${BASE}/projects?new=education`);
     await page.getByRole("dialog").waitFor();
     await page.getByLabel("프로젝트명").fill("믹서트럭 하차 중 추락재해 예방");
     await page.getByLabel("주제").fill("사다리 3점 지지");
@@ -242,9 +244,9 @@ try {
   });
 
   await step("미구현 메뉴는 '개발 예정' 안내 표시", async () => {
-    await page.goto(`${BASE}/education`);
+    await page.goto(`${BASE}/analytics`);
     await page.getByText("개발 예정 메뉴").first().waitFor();
-    await page.getByText("5단계 · 교육 콘텐츠").waitFor();
+    await page.getByText("6단계").first().waitFor();
   });
 
   await step("대시보드 통계 반영", async () => {

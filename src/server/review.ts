@@ -7,6 +7,7 @@ import type { Session } from "./auth";
 import { anonymize, detectHighRisk, FINDING_LABELS } from "@/lib/privacy/anonymize";
 import { matchLawText, raiseVerdict, REVIEW_ITEMS, type LegalReference, type ReviewItemKey, type ReviewItemResult, type ReviewTargetKind, type ReviewVerdict } from "@/lib/domain/safety";
 import type { ContentItem } from "@/lib/domain/content";
+import { contentReviewText } from "@/lib/content/text";
 import type { BrandProfile, Project } from "@/lib/domain/types";
 import type { EditorDoc, WebtoonEpisode, WebtoonPanel } from "@/lib/domain/webtoon";
 
@@ -73,44 +74,15 @@ export async function loadReviewTarget(s: Session, projectId: string): Promise<R
       lawTexts: [],
     };
   }
-  if (!["poster", "cardnews", "publishing"].includes(project.contentType)) {
-    throw new ApiError(400, "UNSUPPORTED_CONTENT", "이 콘텐츠 유형은 아직 AI 검토를 지원하지 않습니다.", "웹툰·포스터·카드뉴스·홈페이지 게시자료를 검토할 수 있습니다.");
+  if (!["poster", "cardnews", "publishing", "education", "tbm", "quiz", "ebook"].includes(project.contentType)) {
+    throw new ApiError(400, "UNSUPPORTED_CONTENT", "이 콘텐츠 유형은 AI 검토를 지원하지 않습니다.", "웹툰·포스터·카드뉴스·게시자료·교육자료·TBM·퀴즈·전자책을 검토할 수 있습니다.");
   }
   const q = await db.collection("contents").where("orgId", "==", s.orgId).where("projectId", "==", projectId).limit(5).get();
   const cDoc = q.docs.find((d) => !d.data().deleted);
   if (!cDoc) throw new ApiError(404, "NO_CONTENT", "이 프로젝트에 제작된 콘텐츠가 아직 없습니다.", "제작소에서 콘텐츠를 만든 뒤 검토하세요.");
   const c = { ...(cDoc.data() as ContentItem), id: cDoc.id };
   const docs = c.pages.map((p) => p.doc).filter(Boolean) as EditorDoc[];
-  let text = "";
-  let lawTexts: string[] = [];
-  if (c.kind === "poster") {
-    const cp = c.copy;
-    text = [`[포스터] ${c.basics.title} — 주제: ${c.basics.topic}`, cp && `제목: ${cp.title}\n부제: ${cp.subtitle}\n슬로건: ${cp.slogan}\n수칙: ${cp.rules.join("; ")}\n원인: ${cp.causes.join("; ")}\n본문: ${cp.body}`, `[디자인 글자]\n${docText(docs)}`].filter(Boolean).join("\n");
-  } else if (c.kind === "cardnews") {
-    text = [`[카드뉴스] ${c.basics.title} — 주제: ${c.basics.topic}`, ...(c.copy ?? []).map((p, i) => `${i + 1}쪽 ${p.title}: ${p.body} ${p.bullets.join("; ")}`), `[디자인 글자]\n${docText(docs)}`].join("\n");
-  } else {
-    const p = c.copy;
-    lawTexts = (p?.laws ?? []).map((l) => `${l.name} ${l.article}`.trim());
-    text = [
-      `[홈페이지 게시글] ${c.basics.title}`,
-      p &&
-        [
-          `제목: ${p.title}`,
-          `도입: ${p.intro}`,
-          `배경: ${p.background}`,
-          `사례: ${p.caseSummary}`,
-          `원인: ${p.causes.join("; ")}`,
-          `위험요인: ${p.hazards.join("; ")}`,
-          `관련 법령: ${p.laws.map((l) => `${l.name} ${l.article} ${l.note}`).join("; ")}`,
-          `예방대책: ${p.preventions.join("; ")}`,
-          `핵심 수칙: ${p.rules.join("; ")}`,
-          `마무리: ${p.closing}`,
-        ].join("\n"),
-      docs.length && `[썸네일 글자]\n${docText(docs)}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-  }
+  const { text, lawTexts } = contentReviewText(c);
   const b = c.basics as { title: string; brandId?: string | null; characterIds?: string[] };
   return {
     kind: c.kind,

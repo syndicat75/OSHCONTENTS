@@ -3,6 +3,7 @@
  */
 import type { TimestampLike } from "./types";
 import type { EditorDoc, ImageSize } from "./webtoon";
+import type { EbookBasics, EbookBook, EducationBasics, EducationMaterial, FinalReview, QuizBasics, QuizSet, TbmBasics, TbmSheet } from "./education";
 
 /* ---------------- 공통 ---------------- */
 
@@ -241,7 +242,7 @@ export interface CopyMeta {
   revisions: { instruction: string; at: string; by: string }[];
 }
 
-export type ContentKind = "poster" | "cardnews" | "publishing";
+export type ContentKind = "poster" | "cardnews" | "publishing" | "education" | "tbm" | "quiz" | "ebook";
 
 interface ContentBase {
   id: string;
@@ -276,10 +277,48 @@ export interface PublishingContent extends ContentBase {
   basics: PublishingBasics;
   copy: PublishingPost | null;
 }
-export type ContentItem = PosterContent | CardnewsContent | PublishingContent;
+/* 5단계 */
+export interface EducationContent extends ContentBase {
+  kind: "education";
+  basics: EducationBasics;
+  copy: EducationMaterial | null;
+  finalReview?: FinalReview | null;
+}
+export interface TbmContent extends ContentBase {
+  kind: "tbm";
+  basics: TbmBasics;
+  copy: TbmSheet | null;
+}
+export interface QuizContent extends ContentBase {
+  kind: "quiz";
+  basics: QuizBasics;
+  copy: QuizSet | null;
+}
+export interface EbookContent extends ContentBase {
+  kind: "ebook";
+  basics: EbookBasics;
+  copy: EbookBook | null;
+}
+export type ContentItem = PosterContent | CardnewsContent | PublishingContent | EducationContent | TbmContent | QuizContent | EbookContent;
 
-export const CONTENT_KIND_LABEL: Record<ContentKind, string> = { poster: "포스터", cardnews: "카드뉴스", publishing: "홈페이지 게시자료" };
-export const CONTENT_KIND_PATH: Record<ContentKind, string> = { poster: "/poster", cardnews: "/cardnews", publishing: "/publishing" };
+export const CONTENT_KIND_LABEL: Record<ContentKind, string> = {
+  poster: "포스터",
+  cardnews: "카드뉴스",
+  publishing: "홈페이지 게시자료",
+  education: "안전보건교육자료",
+  tbm: "TBM 자료",
+  quiz: "안전보건 퀴즈",
+  ebook: "전자책",
+};
+export const CONTENT_KIND_PATH: Record<ContentKind, string> = {
+  poster: "/poster",
+  cardnews: "/cardnews",
+  publishing: "/publishing",
+  education: "/education",
+  tbm: "/tbm",
+  quiz: "/quiz",
+  ebook: "/ebook",
+};
 
 export const POSTER_STEPS = [
   { key: "basics", label: "기본정보" },
@@ -308,6 +347,9 @@ export const TEMPLATE_KINDS = [
   { value: "poster", label: "포스터·안내문" },
   { value: "cardnews", label: "카드뉴스" },
   { value: "thumbnail", label: "홈페이지 썸네일" },
+  { value: "education", label: "교육 슬라이드" },
+  { value: "tbm", label: "TBM A4 양식" },
+  { value: "ebook", label: "전자책 표지" },
 ] as const;
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number]["value"];
 
@@ -378,7 +420,7 @@ export interface SourceTopic extends TopicFields {
   updatedBy: string;
 }
 
-/** 원소스에서 만들 수 있는 결과물(5단계 항목은 해당 단계에서 제공) */
+/** 원소스에서 만들 수 있는 결과물 */
 export const OSMU_OUTPUTS = [
   { key: "webtoon-case", label: "사고 발생편 웹툰", kind: "webtoon", stage: 2 },
   { key: "webtoon-rules", label: "핵심 안전수칙편 웹툰", kind: "webtoon", stage: 2 },
@@ -387,7 +429,7 @@ export const OSMU_OUTPUTS = [
   { key: "publishing", label: "홈페이지 게시글·썸네일", kind: "publishing", stage: 3 },
   { key: "education", label: "30분 근로자 교육자료", kind: "education", stage: 5 },
   { key: "tbm", label: "5분 TBM 교육자료", kind: "tbm", stage: 5 },
-  { key: "quiz", label: "안전보건 퀴즈", kind: "education", stage: 5 },
+  { key: "quiz", label: "안전보건 퀴즈", kind: "quiz", stage: 5 },
   { key: "ebook", label: "전자책 수록용 콘텐츠", kind: "ebook", stage: 5 },
 ] as const;
 

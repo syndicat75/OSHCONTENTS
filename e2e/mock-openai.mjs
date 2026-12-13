@@ -9,6 +9,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import { CONTENT_RESPONSES } from "./mock-content.mjs";
 import { SAFETY_RESPONSES } from "./mock-safety.mjs";
+import { EDU_RESPONSES } from "./mock-edu.mjs";
 const sharp = createRequire(import.meta.url)("sharp");
 
 export const COLORS = { generate: [0, 0, 255], reference: [0, 160, 0], edit: [255, 0, 0] };
@@ -81,7 +82,9 @@ export function startMockOpenAI(port = 3199) {
                 ? CONTENT_RESPONSES[schema](input)
                 : SAFETY_RESPONSES[schema]
                   ? SAFETY_RESPONSES[schema](input)
-                  : null;
+                  : EDU_RESPONSES[schema]
+                    ? EDU_RESPONSES[schema](input)
+                    : null;
         return send(200, responseBody(j.model, out ? JSON.stringify(out) : "연결 성공"));
       }
       if (req.method === "POST" && req.url === "/v1/images/generations") {

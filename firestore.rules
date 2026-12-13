@@ -81,7 +81,7 @@ service cloud.firestore {
     function validProject(d) {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 100
         && d.title is string && d.title.size() <= 150
-        && d.contentType in ['webtoon', 'poster', 'cardnews', 'education', 'tbm', 'ebook', 'publishing', 'other']
+        && d.contentType in ['webtoon', 'poster', 'cardnews', 'education', 'tbm', 'quiz', 'ebook', 'publishing', 'other']
         && d.status in ['planned', 'planning', 'inProgress', 'reviewPending', 'revisionRequested', 'approved', 'completed', 'published', 'archived']
         && d.description is string && d.description.size() <= 5000
         && d.tags is list && d.tags.size() <= 30
@@ -254,9 +254,9 @@ service cloud.firestore {
 
     // ---------- 3단계: 포스터·카드뉴스·홈페이지 게시자료, 디자인 템플릿, 원소스 주제 ----------
     function validContent(d) {
-      return d.kind in ['poster', 'cardnews', 'publishing']
+      return d.kind in ['poster', 'cardnews', 'publishing', 'education', 'tbm', 'quiz', 'ebook']
         && d.title is string && d.title.size() <= 150
-        && d.pages is list && d.pages.size() <= 30
+        && d.pages is list && d.pages.size() <= 60
         && d.images is list && d.images.size() <= 300
         && d.deleted is bool;
     }
@@ -278,7 +278,7 @@ service cloud.firestore {
     }
 
     function validTemplate(d) {
-      return d.kind in ['webtoon', 'poster', 'cardnews', 'thumbnail']
+      return d.kind in ['webtoon', 'poster', 'cardnews', 'thumbnail', 'education', 'tbm', 'ebook']
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80
         && d.description is string && d.description.size() <= 300
         && d.doc is map && d.doc.layers is list && d.doc.layers.size() <= 200

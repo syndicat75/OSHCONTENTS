@@ -57,11 +57,27 @@ export const POST = handler(async (req: Request, ctx: RouteContext<"/api/content
     basePrompt ||= c.copy?.[idx]?.imagePrompt ?? "";
     style = DESIGN_STYLES.find((d) => d.value === c.basics.design)?.prompt ?? "";
     characterIds = c.basics.characterIds ?? [];
-  } else {
+  } else if (c.kind === "education") {
+    const idx = c.pages.findIndex((p) => p.id === body.target);
+    if (idx < 0) throw new ApiError(400, "INVALID_TARGET", "이미지를 넣을 슬라이드를 찾을 수 없습니다.", "교육자료를 먼저 슬라이드로 구성하세요.");
+    const slot = c.pages[idx].doc.layers.find((l) => l.slot === "image");
+    size = slot ? imageSizeFor(slot.width, slot.height) : "1536x1024";
+    basePrompt ||= c.copy?.slides[idx]?.imagePrompt ?? "";
+    style = DESIGN_STYLES.find((d) => d.value === c.basics.design)?.prompt ?? "";
+    basePrompt += basePrompt ? "\nShow correct personal protective equipment worn properly for this industry. Do not show equipment that is not part of this work." : "";
+  } else if (c.kind === "ebook") {
+    const page = c.pages.find((p) => p.id === body.target);
+    if (!page) throw new ApiError(400, "INVALID_TARGET", "표지를 찾을 수 없습니다.", "표지 단계에서 표지를 먼저 만드세요.");
+    const slot = page.doc.layers.find((l) => l.slot === "image");
+    size = slot ? imageSizeFor(slot.width, slot.height) : imageSizeFor(page.doc.width, page.doc.height);
+    basePrompt ||= `Book cover illustration for an occupational safety and health e-book titled "${c.basics.title}"`;
+  } else if (c.kind === "publishing") {
     const page = c.pages.find((p) => p.id === body.target);
     if (!page) throw new ApiError(400, "INVALID_TARGET", "썸네일을 찾을 수 없습니다.");
     size = imageSizeFor(page.doc.width, page.doc.height);
     basePrompt ||= c.copy ? `Thumbnail background image for an occupational safety article: ${c.copy.title}` : "";
+  } else {
+    throw new ApiError(400, "IMAGE_NOT_SUPPORTED", "이 콘텐츠 유형은 AI 이미지 생성을 지원하지 않습니다.", "직접 촬영·제작한 이미지를 편집기에서 넣으세요.");
   }
   if (!basePrompt.trim()) throw new ApiError(400, "PROMPT_EMPTY", "이미지 설명(프롬프트)이 비어 있습니다.", "AI 문구를 먼저 생성하거나 이미지 설명을 직접 입력하세요.");
 

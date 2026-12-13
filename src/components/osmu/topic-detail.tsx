@@ -3,12 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { AlertTriangle, BookImage, ChevronLeft, GalleryHorizontalEnd, Globe, History, Image as ImageIcon, Loader2, Save, Shuffle, Trash2 } from "lucide-react";
+import { AlertTriangle, BookImage, BookOpen, GraduationCap, ListChecks, MessagesSquare, ChevronLeft, GalleryHorizontalEnd, Globe, History, Image as ImageIcon, Loader2, Save, Shuffle, Trash2 } from "lucide-react";
 import { useSession } from "@/lib/auth/auth-provider";
 import { acknowledgeSourceUpdate, pickTopicFields, topicSourceRef, trashTopic, updateTopic, useLinkedProjects, useTopic } from "@/lib/data/topics";
 import { createWebtoon, DEFAULT_BASICS } from "@/lib/data/webtoon";
 import { notifyError, notifySuccess } from "@/lib/notify";
-import { changedTopicFields, needsSourceUpdate, OSMU_OUTPUTS, TOPIC_FIELD_LABELS, topicContext, type SourceTopic, type TopicFields } from "@/lib/domain/content";
+import { changedTopicFields, needsSourceUpdate, TOPIC_FIELD_LABELS, topicContext, type SourceTopic, type TopicFields } from "@/lib/domain/content";
 import { CONTENT_TYPES, labelOf } from "@/lib/domain/constants";
 import type { Project } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils";
@@ -159,11 +159,26 @@ function Detail({ t }: { t: SourceTopic }) {
               <Globe /> 홈페이지 게시글·썸네일
             </Link>
           </Button>
-          {OSMU_OUTPUTS.filter((o) => o.stage > 3).map((o) => (
-            <Button key={o.key} variant="outline" className="justify-start" disabled title={`${o.stage}단계에서 제공`}>
-              {o.label} <Badge variant="outline">{o.stage}단계 예정</Badge>
-            </Button>
-          ))}
+          <Button asChild variant="outline" className="justify-start" disabled={!canCreate}>
+            <Link href={`/education?new=1&topic=${t.id}`} data-testid="osmu-education">
+              <GraduationCap /> 30분 근로자 교육자료
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="justify-start" disabled={!canCreate}>
+            <Link href={`/tbm?new=1&topic=${t.id}`} data-testid="osmu-tbm">
+              <MessagesSquare /> 5분 TBM 교육자료
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="justify-start" disabled={!canCreate}>
+            <Link href={`/quiz?new=1&topic=${t.id}`} data-testid="osmu-quiz">
+              <ListChecks /> 안전보건 퀴즈
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="justify-start" disabled={!canCreate}>
+            <Link href={`/ebook?new=1&topic=${t.id}`} data-testid="osmu-ebook">
+              <BookOpen /> 전자책(이 원소스로 만든 결과물 수록)
+            </Link>
+          </Button>
         </CardContent>
       </Card>
 
