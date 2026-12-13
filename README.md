@@ -1,0 +1,159 @@
+# SAFETY CONTENT STUDIO · AI 안전보건 콘텐츠 통합 제작소
+
+산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 웹앱에서 수행하는 AI 기반 콘텐츠 통합 제작 플랫폼입니다.
+
+- 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
+- 현재 상태: **1단계(기본 시스템) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
+- 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+
+> ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
+
+---
+
+## 1단계에서 동작하는 기능
+
+| 영역 | 기능 |
+|---|---|
+| 인증 | 이메일 회원가입·로그인·비밀번호 재설정, Google 로그인, 이메일 인증, 계정 비활성화 |
+| 권한 | 최고관리자 / 콘텐츠 관리자 / 제작자 / 검토자 / 열람자 — 화면 + 서버 API + Firebase Security Rules 3중 적용 |
+| 대시보드 | 8개 현황 카드(클릭 이동), 최근 프로젝트, 제작 예정, 월별·유형별 차트, 미니 캘린더, 계절별 안전보건 이슈, AI 예상 비용, 빠른 제작 |
+| 콘텐츠 제작 이력 | 프로젝트 생성·**자동 저장**·검색·필터·태그·즐겨찾기·복제·휴지통·복원·영구 삭제, **버전 저장·복원**, 검토 의견·승인 |
+| 브랜드 관리 | 다중 브랜드, 원본 로고 업로드(AI 변형 없음), 색상·폰트·슬로건·하단 문구·저작권, 기본 브랜드 |
+| 환경설정 | 서비스명·로고, 사용자 역할 관리, AI 모델(환경변수/관리자 설정), 월 비용 한도·단가, 시스템 상태 점검 |
+| AI 기반 | 서버 전용 AI 게이트웨이(예상 비용 → 월 한도 → 중복 실행 방지 → 호출 → 사용량 기록), AI 사용량 화면 |
+| 기타 | 사이드바 접기·모바일 메뉴, 라이트/다크 모드, 반응형, PWA 설치, 미구현 메뉴의 단계 안내 |
+
+웹툰·포스터·카드뉴스·교육자료 등 제작소는 2~6단계에서 순차 구현합니다(사이드바에 단계 표시).
+
+---
+
+## 빠른 시작 (로컬)
+
+요구사항: Node.js 20.9+ (22 권장), npm. 에뮬레이터 사용 시 Java 21+.
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env.local
+```
+
+`.env.local`을 채운 뒤(아래 Firebase/OpenAI 설정 참고):
+
+```bash
+npm run dev
+```
+
+http://localhost:3000 접속 → 회원가입. `INITIAL_SUPER_ADMIN_EMAILS`에 등록한 이메일은 **이메일 인증 후 다시 로그인**하면 최고관리자가 됩니다(Google 로그인은 즉시).
+
+### Firebase 없이 로컬 에뮬레이터로 실행
+
+`.env.local`:
+```
+NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-scs
+FIREBASE_ADMIN_PROJECT_ID=demo-scs
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199
+INITIAL_SUPER_ADMIN_EMAILS=admin@test.local
+```
+
+터미널 1:
+```bash
+npm run dev:emulator
+```
+
+터미널 2:
+```bash
+npm run dev
+```
+
+에뮬레이터 모드에서는 이메일 인증 없이 `INITIAL_SUPER_ADMIN_EMAILS` 계정이 최고관리자가 됩니다(테스트 전용).
+
+---
+
+## Firebase 설정
+
+1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 생성.
+2. **Authentication** → 로그인 방법 → `이메일/비밀번호`, `Google` 사용 설정. 설정 → 승인된 도메인에 Vercel 도메인 추가.
+3. **Firestore Database** 생성(프로덕션 모드, 서울 `asia-northeast3` 권장).
+4. **Storage** 시작(필요 시 Blaze 요금제로 업그레이드 — 콘솔 안내 확인).
+5. 프로젝트 설정 → 일반 → 내 앱 → **웹 앱 추가** → 구성 값을 `NEXT_PUBLIC_FIREBASE_*`에 입력.
+6. 프로젝트 설정 → **서비스 계정** → 새 비공개 키 생성 → JSON의 `project_id`, `client_email`, `private_key`를
+   `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`에 입력
+   (줄바꿈은 `\n`으로, 전체를 큰따옴표로 감쌈). **이 키는 절대 커밋하거나 클라이언트에 노출하지 마세요.**
+7. 보안 규칙·인덱스 배포 (Firebase CLI 로그인 필요):
+
+```bash
+npx firebase login
+```
+
+```bash
+npx firebase use --add
+```
+
+```bash
+npx firebase deploy --only firestore:rules,firestore:indexes,storage
+```
+
+> 규칙을 배포하지 않으면 기본 규칙 때문에 앱이 동작하지 않거나, 반대로 테스트 모드 규칙이면 데이터가 노출될 수 있습니다. 반드시 저장소의 `firestore.rules`, `storage.rules`를 배포하세요.
+
+## OpenAI API 설정
+
+1. [OpenAI Platform](https://platform.openai.com)에서 API Key 발급, 결제 수단 등록, **사용 한도(Usage limits)** 설정 권장.
+2. 서버 환경변수 `OPENAI_API_KEY` 설정 (`NEXT_PUBLIC_` 접두사 금지).
+3. 모델명: `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`에 입력하거나 앱의 **환경설정 → AI 모델**에서 지정합니다.
+   `.env.example`의 값은 예시이므로 OpenAI 공식 문서에서 현재 지원 모델과 기능(예: 이미지 마스크 편집 지원 여부)을 확인하세요.
+4. **환경설정 → AI 비용 기준**에서 공식 요금표를 확인해 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
+5. **환경설정 → AI 모델 → 연결 테스트**로 실제 호출을 확인합니다(유료 1회, 확인 후 실행).
+
+## Vercel 배포
+
+1. GitHub 저장소를 Vercel에 Import (Framework: Next.js, 기본 빌드 명령 그대로).
+2. Project → Settings → **Environment Variables**에 `.env.example`의 값을 Production/Preview별로 입력.
+   - `NEXT_PUBLIC_USE_FIREBASE_EMULATOR`는 설정하지 않거나 `false`.
+   - `FIREBASE_*_EMULATOR_HOST` 변수는 **설정하지 않음**.
+3. 배포 후 도메인을 Firebase Authentication → 승인된 도메인에 추가.
+4. `https://<도메인>/api/health`에서 설정 상태(값은 노출되지 않음)를 확인.
+5. 환경변수 변경 시 재배포 필요(`NEXT_PUBLIC_*`는 빌드 시 번들에 포함됨).
+
+> 회사 업무용 사용은 Vercel Hobby가 아닌 Pro 요금제 대상일 수 있습니다. 최신 약관을 확인하세요.
+
+---
+
+## 스크립트
+
+| 명령 | 설명 |
+|---|---|
+| `npm run dev` | 개발 서버 |
+| `npm run dev:emulator` | Firebase 에뮬레이터(auth·firestore·storage) |
+| `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
+| `npm run lint` / `npm run typecheck` | 정적 검사 |
+| `npm run test:unit` | 단위 테스트 |
+| `npm run test:rules` | Firestore·Storage 보안 규칙 테스트(에뮬레이터 자동 실행, Java 필요) |
+| `npm test` | 단위 + 규칙 테스트 |
+| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
+
+---
+
+## 프로젝트 구조 요약
+
+```
+src/app/(app)/*      인증 후 화면 (dashboard, projects, brands, settings, usage, [module])
+src/app/api/*        서버 API (토큰·권한 검증)
+src/components/*     UI·레이아웃·공용 컴포넌트
+src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증
+src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이)
+firestore.rules      Firestore 보안 규칙     storage.rules   Storage 보안 규칙
+tests/ e2e/          단위·규칙·E2E 테스트
+```
+
+## 보안 체크리스트
+
+- [ ] `firestore.rules`, `storage.rules` 배포 완료
+- [ ] 서비스 계정 키·OpenAI 키는 Vercel 환경변수에만 저장(저장소·클라이언트 노출 없음)
+- [ ] `INITIAL_SUPER_ADMIN_EMAILS` 설정 후 최초 관리자 로그인 확인
+- [ ] OpenAI 대시보드의 사용 한도 + 앱의 월 비용 한도 설정
+- [ ] Firebase Authentication 승인된 도메인 정리

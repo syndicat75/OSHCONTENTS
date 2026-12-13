@@ -1,0 +1,211 @@
+rules_version = '2';
+
+// =====================================================================
+// SAFETY CONTENT STUDIO — Firestore Security Rules
+// 역할/권한 매트릭스는 src/lib/auth/roles.ts와 동일하게 유지한다.
+// 변경 시 tests/rules/firestore.rules.test.ts 테스트를 함께 수정·실행할 것.
+//
+// 원칙
+//  - 모든 문서는 orgId로 조직 단위 격리
+//  - 사용자 프로필·역할·설정·감사로그·AI 사용량은 서버(Admin SDK)만 기록
+//  - 비활성화된 사용자는 모든 접근 차단
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 공통 함수 ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function me() {
+      return get(userPath()).data;
+    }
+    function active() {
+      return signedIn() && exists(userPath()) && me().get('disabled', false) != true;
+    }
+    function role() {
+      return me().role;
+    }
+    function inOrg(orgId) {
+      return active() && me().orgId == orgId;
+    }
+    function hasRole(roles) {
+      return role() in roles;
+    }
+    function isManager() {
+      return hasRole(['superAdmin', 'contentManager']);
+    }
+    function isCreatorUp() {
+      return hasRole(['superAdmin', 'contentManager', 'creator']);
+    }
+    function isReviewerUp() {
+      return hasRole(['superAdmin', 'contentManager', 'reviewer']);
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function unchanged(keys) {
+      return !changed().hasAny(keys);
+    }
+
+    // ---------- 사용자 ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (
+        request.auth.uid == uid ||
+        (active() && role() == 'superAdmin' && resource.data.orgId == me().orgId)
+      );
+      // 프로필 생성·역할 변경은 서버 API(/api/me, /api/admin/users)만 가능
+      allow create, delete: if false;
+      // 본인은 표시 이름·사진만 변경 가능
+      allow update: if active() && request.auth.uid == uid
+        && changed().hasOnly(['displayName', 'photoURL'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 40;
+    }
+
+    match /organizations/{orgId} {
+      allow read: if inOrg(orgId);
+      allow write: if false;
+    }
+
+    // 조직 설정: 읽기는 구성원, 쓰기는 서버 API(/api/settings, 최고관리자 검증)만
+    match /settings/{orgId} {
+      allow read: if inOrg(orgId);
+      allow write: if false;
+    }
+
+    // ---------- 프로젝트 ----------
+    function validProject(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.title is string && d.title.size() <= 150
+        && d.contentType in ['webtoon', 'poster', 'cardnews', 'education', 'tbm', 'ebook', 'publishing', 'other']
+        && d.status in ['planned', 'planning', 'inProgress', 'reviewPending', 'revisionRequested', 'approved', 'completed', 'published', 'archived']
+        && d.description is string && d.description.size() <= 5000
+        && d.tags is list && d.tags.size() <= 30
+        && d.deleted is bool;
+    }
+
+    match /projects/{projectId} {
+      allow read: if inOrg(resource.data.orgId);
+
+      allow create: if active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.deleted == false
+        && request.resource.data.versionCount == 0
+        && validProject(request.resource.data)
+        // 승인·게시 상태로 바로 생성하는 것은 관리자만
+        && (isManager() || !(request.resource.data.status in ['approved', 'published']));
+
+      allow update: if inOrg(resource.data.orgId)
+        && unchanged(['orgId', 'ownerId', 'createdAt'])
+        && validProject(request.resource.data)
+        && request.resource.data.updatedBy == request.auth.uid
+        && (
+          // 관리자: 모든 프로젝트
+          isManager()
+          // 제작자: 본인 프로젝트, 승인/게시 상태로의 변경 불가
+          || (role() == 'creator' && resource.data.ownerId == request.auth.uid
+              && (request.resource.data.status == resource.data.status
+                  || !(request.resource.data.status in ['approved', 'published'])))
+          // 검토자: 상태(검토대기/수정요청)와 검토의견만 변경
+          || (role() == 'reviewer'
+              && changed().hasOnly(['status', 'reviewNote', 'updatedAt', 'updatedBy'])
+              && request.resource.data.status in ['reviewPending', 'revisionRequested'])
+        );
+
+      // 영구 삭제: 관리자만 (일반 삭제는 deleted 플래그 = 휴지통)
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    match /projectVersions/{versionId} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.snapshot is map
+        && (isManager()
+            || get(/databases/$(database)/documents/projects/$(request.resource.data.projectId)).data.ownerId == request.auth.uid);
+      // 버전 기록은 변경 불가(이력 보존)
+      allow update: if false;
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // ---------- 브랜드 ----------
+    function validBrand(d) {
+      return d.companyName is string && d.companyName.size() > 0 && d.companyName.size() <= 100
+        && d.primaryColor is string && d.primaryColor.matches('^#[0-9a-fA-F]{6}$')
+        && d.secondaryColor is string && d.secondaryColor.matches('^#[0-9a-fA-F]{6}$')
+        && d.isDefault is bool;
+    }
+
+    match /brandProfiles/{brandId} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if active() && isManager()
+        && request.resource.data.orgId == me().orgId
+        && validBrand(request.resource.data);
+      allow update: if inOrg(resource.data.orgId) && isManager()
+        && unchanged(['orgId', 'createdAt'])
+        && validBrand(request.resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // ---------- 콘텐츠 자산·안전보건 정보 (2~5단계에서 사용, 공통 규칙) ----------
+    function isAssetCollection(c) {
+      return c in ['characters', 'backgrounds', 'imageAssets', 'designTemplates', 'prompts',
+                   'accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
+                   'contents', 'webtoonEpisodes', 'webtoonPanels', 'educationMaterials',
+                   'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
+    }
+
+    match /{assetCollection}/{docId} {
+      allow read: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId);
+      allow create: if isAssetCollection(assetCollection) && active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId;
+      allow update: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isCreatorUp()
+        && unchanged(['orgId', 'createdAt'])
+        && (isManager() || resource.data.get('ownerId', '') == request.auth.uid);
+      allow delete: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isManager();
+    }
+
+    match /approvalRecords/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if active() && isReviewerUp()
+        && request.resource.data.orgId == me().orgId
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /notifications/{id} {
+      allow read: if active() && resource.data.uid == request.auth.uid;
+      allow update: if active() && resource.data.uid == request.auth.uid && changed().hasOnly(['read', 'readAt']);
+      allow create, delete: if false;
+    }
+
+    // ---------- 서버 전용 기록 ----------
+    match /aiUsageLogs/{id} {
+      allow read: if inOrg(resource.data.orgId) && isManager();
+      allow write: if false;
+    }
+    match /aiUsageMonthly/{id} {
+      allow read: if inOrg(resource.data.orgId) && isManager();
+      allow write: if false;
+    }
+    match /aiJobs/{id} {
+      allow read: if inOrg(resource.data.orgId) && (isManager() || resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+    match /auditLogs/{id} {
+      allow read: if inOrg(resource.data.orgId) && role() == 'superAdmin';
+      allow write: if false;
+    }
+
+    // 그 외 모든 경로 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

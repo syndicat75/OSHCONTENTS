@@ -1,0 +1,65 @@
+"use client";
+
+import { AlertTriangle, Loader2, Settings2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export function FullScreenLoader({ label = "불러오는 중..." }: { label?: string }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+      <Loader2 className="size-5 animate-spin" /> {label}
+    </div>
+  );
+}
+
+export function SetupRequired({ missing }: { missing: string[] }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-xl rounded-xl border bg-card p-8 shadow-sm">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-full bg-warning/20">
+            <Settings2 className="size-5 text-warning" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold">Firebase 연결 설정이 필요합니다</h1>
+            <p className="text-sm text-muted-foreground">설정이 완료되기 전에는 로그인과 데이터 저장이 동작하지 않습니다.</p>
+          </div>
+        </div>
+        <p className="mb-2 text-sm font-medium">누락된 환경변수</p>
+        <ul className="mb-4 space-y-1 rounded-md bg-muted p-3 font-mono text-xs">
+          {missing.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>Firebase 콘솔에서 웹 앱을 등록하고 구성 값을 복사합니다.</li>
+          <li>로컬은 <code>.env.local</code>, 배포는 Vercel 프로젝트 환경변수에 입력합니다.</li>
+          <li>환경변수 변경 후 개발 서버를 재시작하거나 Vercel에서 재배포합니다.</li>
+        </ol>
+        <p className="mt-4 text-xs text-muted-foreground">자세한 절차는 저장소의 README.md → &ldquo;Firebase 설정&rdquo;을 참고하세요.</p>
+      </div>
+    </div>
+  );
+}
+
+export function ErrorScreen({ message, onRetry, onSignOut }: { message: string; onRetry?: () => void; onSignOut?: () => void }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-lg rounded-xl border bg-card p-8 text-center shadow-sm">
+        <AlertTriangle className="mx-auto mb-3 size-10 text-destructive" />
+        <h1 className="mb-2 text-lg font-bold">초기화 중 오류가 발생했습니다</h1>
+        <p className="mb-1 text-sm">{message}</p>
+        <p className="mb-6 text-xs text-muted-foreground">
+          서버 환경변수(Firebase Admin) 설정, 네트워크 상태를 확인하세요. 반복되면 관리자에게 문의하세요.
+        </p>
+        <div className="flex justify-center gap-2">
+          {onRetry && <Button onClick={onRetry}>다시 시도</Button>}
+          {onSignOut && (
+            <Button variant="outline" onClick={onSignOut}>
+              로그아웃
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

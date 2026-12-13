@@ -1,0 +1,114 @@
+"use client";
+
+import * as React from "react";
+import {
+  onIdTokenChanged,
+  signOut as fbSignOut,
+  type User,
+} from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { firebase } from "@/lib/firebase/client";
+import { missingFirebaseConfig } from "@/lib/firebase/config";
+import { apiFetch } from "@/lib/api-client";
+import { can, type Permission } from "./roles";
+import type { UserProfile } from "@/lib/domain/types";
+
+interface AuthState {
+  status: "loading" | "unconfigured" | "signedOut" | "signedIn" | "error";
+  user: User | null;
+  profile: UserProfile | null;
+  missingConfig: string[];
+  error: string | null;
+  pendingAdminVerification: boolean;
+  can: (p: Permission) => boolean;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = React.createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  // 환경변수 누락 여부는 빌드 시 결정되므로 초기 상태로 계산
+  const [missingConfig] = React.useState<string[]>(() => missingFirebaseConfig());
+  const [status, setStatus] = React.useState<AuthState["status"]>(() => (missingConfig.length ? "unconfigured" : "loading"));
+  const [user, setUser] = React.useState<User | null>(null);
+  const [profile, setProfile] = React.useState<UserProfile | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [pendingAdminVerification, setPending] = React.useState(false);
+  const bootstrapped = React.useRef<string | null>(null);
+
+  const bootstrap = React.useCallback(async () => {
+    const res = await apiFetch<{ profile: UserProfile; pendingAdminVerification: boolean }>("/api/me", { method: "POST" });
+    setPending(res.pendingAdminVerification);
+    setProfile(res.profile);
+  }, []);
+
+  React.useEffect(() => {
+    if (missingConfig.length) return;
+    const fb = firebase();
+    let unsubProfile: (() => void) | null = null;
+    const unsub = onIdTokenChanged(fb.auth, async (u) => {
+      setUser(u);
+      if (!u) {
+        unsubProfile?.();
+        unsubProfile = null;
+        bootstrapped.current = null;
+        setProfile(null);
+        setStatus("signedOut");
+        return;
+      }
+      if (bootstrapped.current === u.uid) return;
+      bootstrapped.current = u.uid;
+      try {
+        await bootstrap();
+        // 역할 변경 등 프로필 변경을 실시간 반영
+        unsubProfile?.();
+        unsubProfile = onSnapshot(doc(fb.db, "users", u.uid), (snap) => {
+          if (snap.exists()) setProfile({ uid: snap.id, ...(snap.data() as Omit<UserProfile, "uid">) });
+        });
+        setError(null);
+        setStatus("signedIn");
+      } catch (e) {
+        bootstrapped.current = null;
+        setError(e instanceof Error ? e.message : String(e));
+        setStatus("error");
+      }
+    });
+    return () => {
+      unsub();
+      unsubProfile?.();
+    };
+  }, [bootstrap, missingConfig.length]);
+
+  const value = React.useMemo<AuthState>(
+    () => ({
+      status,
+      user,
+      profile,
+      missingConfig,
+      error,
+      pendingAdminVerification,
+      can: (p) => can(profile?.role, p),
+      signOut: async () => {
+        await fbSignOut(firebase().auth);
+      },
+      refreshProfile: bootstrap,
+    }),
+    [status, user, profile, missingConfig, error, pendingAdminVerification, bootstrap],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthState {
+  const ctx = React.useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}
+
+/** 로그인된 상태에서만 사용하는 훅(프로필 보장) */
+export function useSession() {
+  const a = useAuth();
+  if (!a.profile || !a.user) throw new Error("로그인이 필요합니다.");
+  return { ...a, profile: a.profile, user: a.user };
+}

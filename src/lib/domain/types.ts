@@ -1,0 +1,147 @@
+import type { Role } from "@/lib/auth/roles";
+import type { ContentType, ProjectStatus } from "./constants";
+
+/** Firestore Timestamp 호환 타입 (클라이언트/서버 SDK 공통) */
+export type TimestampLike = { toDate: () => Date; seconds: number } | Date | null;
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string | null;
+  orgId: string;
+  role: Role;
+  disabled?: boolean;
+  createdAt?: TimestampLike;
+  lastLoginAt?: TimestampLike;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  createdAt?: TimestampLike;
+}
+
+export interface Project {
+  id: string;
+  orgId: string;
+  name: string;
+  title: string;
+  contentType: ContentType;
+  topic: string;
+  industry: string;
+  accidentType: string;
+  description: string;
+  status: ProjectStatus;
+  tags: string[];
+  favorite: boolean;
+  brandId: string | null;
+  ownerId: string;
+  ownerName: string;
+  assigneeName: string;
+  reviewerName: string;
+  approverName: string;
+  dueDate: TimestampLike;
+  publishedAt: TimestampLike;
+  publishedUrl: string;
+  reviewNote: string;
+  /** 원소스 멀티유즈: 원본 재해사례/주제 연결 (3단계 이후 사용) */
+  sourceRef: { kind: "accidentCase" | "topic"; id: string } | null;
+  versionCount: number;
+  deleted: boolean;
+  deletedAt: TimestampLike;
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+  updatedBy: string;
+}
+
+export type ProjectInput = Pick<
+  Project,
+  | "name"
+  | "title"
+  | "contentType"
+  | "topic"
+  | "industry"
+  | "accidentType"
+  | "description"
+  | "status"
+  | "tags"
+  | "brandId"
+  | "assigneeName"
+  | "reviewerName"
+  | "approverName"
+  | "publishedUrl"
+> & { dueDate: Date | null; publishedAt: Date | null };
+
+export interface ProjectVersion {
+  id: string;
+  orgId: string;
+  projectId: string;
+  versionNo: number;
+  note: string;
+  snapshot: Record<string, unknown>;
+  createdBy: string;
+  createdByName: string;
+  createdAt: TimestampLike;
+}
+
+export interface BrandProfile {
+  id: string;
+  orgId: string;
+  companyName: string;
+  logo: StoredFile | null;
+  officialCharacterId: string | null;
+  primaryColor: string;
+  secondaryColor: string;
+  defaultFont: string;
+  slogan: string;
+  footerText: string;
+  copyright: string;
+  homepageUrl: string;
+  defaultTemplateId: string | null;
+  isDefault: boolean;
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+}
+
+/** Storage에 저장된 파일 메타데이터 (Firestore에는 이 메타데이터와 경로만 저장) */
+export interface StoredFile {
+  path: string;
+  url: string;
+  contentType: string;
+  size: number;
+  name: string;
+}
+
+export interface AiPricing {
+  /** 텍스트: 입력 100만 토큰당 USD */
+  textInputPerMTok: number;
+  /** 텍스트: 출력 100만 토큰당 USD */
+  textOutputPerMTok: number;
+  /** 이미지: 품질/해상도별 1장당 USD */
+  image: Record<"low" | "medium" | "high", Record<"1024x1024" | "1024x1536" | "1536x1024", number>>;
+}
+
+export interface AppSettings {
+  serviceNameEn: string;
+  serviceNameKo: string;
+  logo: StoredFile | null;
+  defaultRoleForNewUsers: "viewer";
+  ai: {
+    textModel: string;
+    imageModel: string;
+    defaultImageQuality: "low" | "medium" | "high";
+    defaultImageSize: "1024x1024" | "1024x1536" | "1536x1024";
+  };
+  cost: {
+    monthlyLimitUsd: number;
+    warnRatio: number;
+    blockOnExceed: boolean;
+    pricing: AiPricing;
+    /** 관리자가 공식 요금표를 확인하고 단가를 입력·확인했는지 여부 */
+    pricingVerified: boolean;
+    pricingNote: string;
+  };
+  updatedAt?: TimestampLike;
+  updatedBy?: string;
+}
