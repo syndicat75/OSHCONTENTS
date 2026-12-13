@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StudioContext, type StudioCtx } from "@/components/webtoon/context";
+import { SourceBanner } from "@/components/content/studio-shell";
+import { useProjectDoc } from "@/lib/data/content";
 import { StepBasics } from "@/components/webtoon/step-basics";
 import { StepSources } from "@/components/webtoon/step-sources";
 import { StepCharacters } from "@/components/webtoon/step-characters";
@@ -37,6 +39,7 @@ export function WebtoonStudio() {
   const { data: backgrounds } = useLibrary("backgrounds", profile.orgId);
   const { data: brands } = useBrands(profile.orgId);
   const [step, setStep] = React.useState<WebtoonStep | null>(null);
+  const project = useProjectDoc(ep?.projectId);
 
   if (epLoading) return <Skeleton className="h-96 w-full" />;
   if (error || !ep || ep.deleted)
@@ -91,6 +94,7 @@ export function WebtoonStudio() {
           ))}
         </ol>
       </nav>
+      <SourceBanner project={project} canEdit={canEdit} />
 
       {current === "basics" && <StepBasics />}
       {current === "sources" && <StepSources />}

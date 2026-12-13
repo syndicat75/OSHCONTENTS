@@ -113,7 +113,7 @@ try {
 
   let projectUrl = "";
   await step("빠른 제작 버튼으로 프로젝트 생성", async () => {
-    await page.getByRole("link", { name: "포스터", exact: true }).click();
+    await page.getByRole("link", { name: "교육자료", exact: true }).click();
     await page.getByRole("dialog").waitFor();
     await page.getByLabel("프로젝트명").fill("믹서트럭 하차 중 추락재해 예방");
     await page.getByLabel("주제").fill("사다리 3점 지지");
@@ -242,9 +242,9 @@ try {
   });
 
   await step("미구현 메뉴는 '개발 예정' 안내 표시", async () => {
-    await page.goto(`${BASE}/poster`);
+    await page.goto(`${BASE}/education`);
     await page.getByText("개발 예정 메뉴").first().waitFor();
-    await page.getByText("3단계 · 콘텐츠 제작 확장").waitFor();
+    await page.getByText("5단계 · 교육 콘텐츠").waitFor();
   });
 
   await step("대시보드 통계 반영", async () => {

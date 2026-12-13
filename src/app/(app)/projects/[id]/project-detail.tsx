@@ -44,7 +44,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogD
 import { Field } from "@/components/ui/field";
 import { StatusBadge } from "@/components/projects/status-badge";
 import { ProjectFields } from "@/components/projects/project-fields";
-import { OpenStudioButton } from "@/components/webtoon/open-studio-button";
+import { OpenStudioButton, STUDIO_CONTENT_TYPES } from "@/components/webtoon/open-studio-button";
+import { SourceBanner } from "@/components/content/studio-shell";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: Date } | { kind: "error"; message: string };
 
@@ -175,7 +176,7 @@ export function ProjectDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SaveIndicator state={save} editable={canEdit && !project.deleted} />
-          {project.contentType === "webtoon" && !project.deleted && <OpenStudioButton project={project} canEdit={canEdit && can("ai.generate")} />}
+          {(STUDIO_CONTENT_TYPES as readonly string[]).includes(project.contentType) && !project.deleted && <OpenStudioButton project={project} canEdit={canEdit && can("ai.generate")} />}
           {canEdit && !project.deleted && (
             <Button variant="outline" onClick={() => setVersionDialog(true)} data-testid="save-version">
               <Save /> 버전 저장
@@ -204,6 +205,7 @@ export function ProjectDetail() {
           )}
         </div>
       </div>
+      <SourceBanner project={project} canEdit={canEdit && !project.deleted} />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card>

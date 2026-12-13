@@ -264,6 +264,11 @@ export interface EditorLayerBase {
   rotation: number;
   locked: boolean;
   visible: boolean;
+  /**
+   * 템플릿 슬롯(3단계). AI 문구·이미지·로고를 채워 넣을 자리.
+   * title, subtitle, slogan, body, rules, image, logo, footer, company, pageNo, notice, panel:N 등
+   */
+  slot?: string;
 }
 
 export interface PanelLayer extends EditorLayerBase {
@@ -291,6 +296,8 @@ export interface TextLayer extends EditorLayerBase {
   fill: string;
   align: "left" | "center" | "right";
   background: string;
+  /** 템플릿 원래 글자 크기(슬롯 채우기 시 넘침 방지 계산 기준) */
+  baseFontSize?: number;
 }
 export interface LogoLayer extends EditorLayerBase {
   type: "logo";
@@ -300,8 +307,11 @@ export interface LogoLayer extends EditorLayerBase {
 }
 export interface ImageLayer extends EditorLayerBase {
   type: "image";
+  /** 빈 문자열이면 이미지 자리(편집 화면에서만 점선 표시, 출력에는 표시 안 함) */
   path: string;
   url: string;
+  /** cover: 영역을 채우도록 잘라냄(기본 fill: 늘림) */
+  fit?: "fill" | "cover";
 }
 export interface RectLayer extends EditorLayerBase {
   type: "rect";

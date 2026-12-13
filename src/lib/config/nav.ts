@@ -25,6 +25,7 @@ import {
   BarChart3,
   Coins,
   Settings,
+  Shuffle,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/roles";
@@ -55,13 +56,14 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: "dashboard", label: "통합 대시보드", href: "/dashboard", icon: LayoutDashboard, stage: 1, status: "available", summary: "전체 콘텐츠 제작 및 운영 현황" },
       { key: "planner", label: "AI 콘텐츠 기획실", href: "/planner", icon: Lightbulb, stage: 4, status: "planned", summary: "AI 주제 추천, 제작 계획 수립, 콘텐츠 중복 확인" },
+      { key: "osmu", label: "원소스 멀티유즈", href: "/osmu", icon: Shuffle, stage: 3, status: "available", summary: "주제 하나를 등록해 웹툰·포스터·카드뉴스·게시자료로 활용, 원본 변경 시 업데이트 필요 표시" },
       { key: "webtoon", label: "AI 웹툰 제작소", href: "/webtoon", icon: BookImage, stage: 2, status: "available", summary: "기본정보 → 자료 → 캐릭터 → 스토리 → 콘티 → 이미지 → 편집 → 출력" },
-      { key: "poster", label: "AI 포스터 제작소", href: "/poster", icon: ImageIcon, stage: 3, status: "planned", summary: "안전보건 포스터 AI 제안 및 편집, A3·A4 출력" },
-      { key: "cardnews", label: "AI 카드뉴스 제작소", href: "/cardnews", icon: GalleryHorizontalEnd, stage: 3, status: "planned", summary: "주제 하나로 여러 장의 카드뉴스 제작" },
+      { key: "poster", label: "AI 포스터 제작소", href: "/poster", icon: ImageIcon, stage: 3, status: "available", summary: "안전보건 포스터 AI 제안 및 편집, A3·A4 출력" },
+      { key: "cardnews", label: "AI 카드뉴스 제작소", href: "/cardnews", icon: GalleryHorizontalEnd, stage: 3, status: "available", summary: "주제 하나로 여러 장의 카드뉴스 제작" },
       { key: "education", label: "안전보건교육자료 제작소", href: "/education", icon: GraduationCap, stage: 5, status: "planned", summary: "교안·PPTX·DOCX·평가문제 생성" },
       { key: "tbm", label: "TBM 자료 제작소", href: "/tbm", icon: MessagesSquare, stage: 5, status: "planned", summary: "3·5·10분 TBM 자료 및 A4 출력" },
       { key: "ebook", label: "안전보건 전자책 제작소", href: "/ebook", icon: BookOpen, stage: 5, status: "planned", summary: "기존 콘텐츠를 묶어 PDF·EPUB 전자책 생성" },
-      { key: "publishing", label: "홈페이지 게시자료 제작소", href: "/publishing", icon: Globe, stage: 3, status: "planned", summary: "게시글·썸네일·HTML·ZIP 패키지 생성" },
+      { key: "publishing", label: "홈페이지 게시자료 제작소", href: "/publishing", icon: Globe, stage: 3, status: "available", summary: "게시글·썸네일·HTML·ZIP 패키지 생성" },
     ],
   },
   {
@@ -70,7 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: "characters", label: "캐릭터 라이브러리", href: "/characters", icon: Users, stage: 2, status: "available", summary: "캐릭터 설정·참조 이미지 관리" },
       { key: "backgrounds", label: "배경 라이브러리", href: "/backgrounds", icon: Mountain, stage: 2, status: "available", summary: "사업장 배경 및 참조 사진 관리" },
       { key: "images", label: "이미지 라이브러리", href: "/images", icon: Images, stage: 2, status: "partial", summary: "이미지 태그·검색·이용권한 관리" },
-      { key: "templates", label: "디자인 템플릿", href: "/templates", icon: LayoutTemplate, stage: 3, status: "planned", summary: "웹툰·포스터·카드뉴스·교육자료 템플릿" },
+      { key: "templates", label: "디자인 템플릿", href: "/templates", icon: LayoutTemplate, stage: 3, status: "available", summary: "웹툰·포스터·카드뉴스·교육자료 템플릿" },
       { key: "brands", label: "브랜드 관리", href: "/brands", icon: Palette, stage: 1, status: "available", summary: "회사 로고·색상·폰트·문구 관리", permission: "project.read" },
       { key: "prompts", label: "프롬프트 라이브러리", href: "/prompts", icon: ScrollText, stage: 2, status: "available", summary: "프롬프트 버전·이력 관리" },
     ],

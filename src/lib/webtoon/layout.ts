@@ -60,6 +60,7 @@ export function buildAutoLayout(input: {
       id: layerId("panel"),
       type: "panel",
       name: `컷 ${idx + 1}`,
+      slot: `panel:${idx}`,
       panelId: p.id,
       x: MARGIN,
       y,
@@ -169,6 +170,51 @@ export function buildAutoLayout(input: {
     y += 80;
   }
   return { width: CANVAS_WIDTH, height: Math.max(y + MARGIN, footerTop + MARGIN), background: "#FFFFFF", layers };
+}
+
+/** 웹툰 배치 템플릿(4·6·8·12컷, 세로형) */
+export const WEBTOON_LAYOUTS = [
+  { key: "vertical", label: "세로형 웹툰(1열, 스크롤)", columns: 1, sample: 4 },
+  { key: "grid4", label: "4컷 만화(2열)", columns: 2, sample: 4 },
+  { key: "grid6", label: "6컷(2열)", columns: 2, sample: 6 },
+  { key: "grid8", label: "8컷(2열)", columns: 2, sample: 8 },
+  { key: "grid12", label: "12컷(3열)", columns: 3, sample: 12 },
+] as const;
+export type WebtoonLayoutKey = (typeof WEBTOON_LAYOUTS)[number]["key"];
+
+/**
+ * 격자형 배치(여러 컷을 한 화면에). 대사는 컷마다 첫 말풍선만 작게 배치하고 나머지는 편집기에서 추가한다.
+ */
+export function buildGridLayout(input: Parameters<typeof buildAutoLayout>[0] & { columns: number }): EditorDoc {
+  const cols = Math.max(1, Math.min(4, input.columns));
+  if (cols === 1) return buildAutoLayout(input);
+  const auto = buildAutoLayout({ ...input, panels: [] });
+  const title = auto.layers.find((l) => l.name === "제목")!;
+  const footer = auto.layers.filter((l) => l !== title);
+  const footerTop = Math.min(...footer.map((l) => l.y), auto.height - MARGIN);
+  const gap = 24;
+  const innerW = CANVAS_WIDTH - MARGIN * 2;
+  const cellW = Math.floor((innerW - gap * (cols - 1)) / cols);
+  const aspect = input.basics.format === "horizontal" ? 1024 / 1536 : input.basics.format === "square" ? 1 : 1536 / 1024;
+  const cellH = Math.round(cellW * aspect);
+  const layers: EditorLayer[] = [title];
+  input.panels.forEach((p, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const x = MARGIN + col * (cellW + gap);
+    const y = HEADER + row * (cellH + gap);
+    layers.push({ id: layerId("panel"), type: "panel", name: `컷 ${idx + 1}`, slot: `panel:${idx}`, panelId: p.id, x, y, width: cellW, height: cellH, rotation: 0, locked: false, visible: true, borderWidth: 3, borderColor: "#111111" });
+    const d = p.dialogue?.[0];
+    if (d?.text) {
+      const bw = Math.round(cellW * 0.8);
+      layers.push({ id: layerId("bubble"), type: "bubble", name: `컷 ${idx + 1} 말풍선 1`, x: x + (cellW - bw) / 2, y: y + 12, width: bw, height: Math.round(cellW * 0.32), rotation: 0, locked: false, visible: true, text: d.text, shape: /!|！/.test(d.text) ? "shout" : "round", tailX: bw * 0.3, tailY: Math.round(cellW * 0.45), fontSize: cols >= 3 ? 13 : 16, fill: "#FFFFFF", stroke: "#111111", textColor: "#111111" } satisfies BubbleLayer);
+    }
+  });
+  const rows = Math.ceil(input.panels.length / cols);
+  const gridBottom = HEADER + rows * (cellH + gap) - gap + GAP;
+  const shift = gridBottom - footerTop;
+  for (const l of footer) layers.push({ ...l, y: l.y + shift });
+  return { width: CANVAS_WIDTH, height: auto.height + shift, background: "#FFFFFF", layers };
 }
 
 /** 인쇄 해상도(DPI) 계산: 픽셀 너비 / 용지 너비(인치) */

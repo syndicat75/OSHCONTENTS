@@ -1,12 +1,13 @@
 /**
  * E2E 전용 OpenAI API 모의 서버 (실제 과금·외부 전송 없음).
  * 앱은 OPENAI_BASE_URL 환경변수로 이 서버를 바라본다. 운영 환경에서는 사용하지 않는다.
- *  - POST /v1/responses           : JSON Schema 이름(source_analysis / webtoon_story / 기타)에 맞는 응답
+ *  - POST /v1/responses           : JSON Schema 이름(source_analysis / webtoon_story / 3단계 콘텐츠(mock-content.mjs) / 기타)에 맞는 응답
  *  - POST /v1/images/generations  : 파란색 PNG
  *  - POST /v1/images/edits        : 마스크가 있으면 빨간색(부분 수정), 없으면 초록색(참조 기반 생성)
  */
 import http from "node:http";
 import { createRequire } from "node:module";
+import { CONTENT_RESPONSES } from "./mock-content.mjs";
 const sharp = createRequire(import.meta.url)("sharp");
 
 export const COLORS = { generate: [0, 0, 255], reference: [0, 160, 0], edit: [255, 0, 0] };
@@ -70,7 +71,9 @@ export function startMockOpenAI(port = 3199) {
             ? { summary: "출하장에서 믹서트럭 후진 중 근로자A가 협착될 뻔한 아차사고.", hazards: ["후진 차량 사각지대"], causes: ["유도자 미배치"], preventions: ["유도자 배치", "후방 카메라 점검"], keyMessage: "후진은 유도자와 함께", unverified: ["(자료 미확인) 경보음 작동 여부"] }
             : schema === "webtoon_story"
               ? storyFor(String(j.input))
-              : null;
+              : CONTENT_RESPONSES[schema]
+                ? CONTENT_RESPONSES[schema](String(j.input))
+                : null;
         return send(200, responseBody(j.model, out ? JSON.stringify(out) : "연결 성공"));
       }
       if (req.method === "POST" && req.url === "/v1/images/generations") {

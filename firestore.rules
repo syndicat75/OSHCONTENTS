@@ -252,10 +252,76 @@ service cloud.firestore {
       allow delete: if inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
     }
 
-    // ---------- 3~6단계 자산·안전보건 정보 (공통 규칙, 해당 단계에서 전용 규칙으로 세분화) ----------
+    // ---------- 3단계: 포스터·카드뉴스·홈페이지 게시자료, 디자인 템플릿, 원소스 주제 ----------
+    function validContent(d) {
+      return d.kind in ['poster', 'cardnews', 'publishing']
+        && d.title is string && d.title.size() <= 150
+        && d.pages is list && d.pages.size() <= 30
+        && d.images is list && d.images.size() <= 300
+        && d.deleted is bool;
+    }
+
+    match /contents/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 연결된 프로젝트의 소유자(또는 관리자)만 생성, 프로젝트 유형과 콘텐츠 유형 일치
+      allow create: if creatorCreate()
+        && request.resource.data.deleted == false
+        && validContent(request.resource.data)
+        && projectDoc(request.resource.data.projectId).orgId == me().orgId
+        && projectDoc(request.resource.data.projectId).contentType == request.resource.data.kind
+        && (isManager() || projectDoc(request.resource.data.projectId).ownerId == request.auth.uid);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && stableKeys() && unchanged(['projectId', 'kind'])
+        && validContent(request.resource.data)
+        && ownerOrManager(resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    function validTemplate(d) {
+      return d.kind in ['webtoon', 'poster', 'cardnews', 'thumbnail']
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.description is string && d.description.size() <= 300
+        && d.doc is map && d.doc.layers is list && d.doc.layers.size() <= 200
+        && d.deleted is bool;
+    }
+
+    match /designTemplates/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && validTemplate(request.resource.data) && request.resource.data.usageCount == 0;
+      // 사용 횟수 +1은 제작자 누구나, 수정·삭제는 만든 사람 또는 관리자
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && (usageIncrementOnly()
+            || (stableKeys() && unchanged(['kind']) && ownerOrManager(resource.data) && validTemplate(request.resource.data)));
+      allow delete: if inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
+    }
+
+    function validTopic(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.topic is string && d.topic.size() <= 300
+        && d.summary is string && d.summary.size() <= 5000
+        && d.hazards is list && d.causes is list && d.preventions is list && d.rules is list && d.laws is list
+        && d.version is int && d.version >= 1
+        && d.history is list && d.history.size() <= 30
+        && d.deleted is bool;
+    }
+
+    match /topics/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && validTopic(request.resource.data)
+        && request.resource.data.version == 1 && request.resource.data.deleted == false;
+      // 버전은 유지하거나 1씩만 증가(이력 위조·되돌리기 방지)
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && stableKeys() && ownerOrManager(resource.data)
+        && validTopic(request.resource.data)
+        && (request.resource.data.version == resource.data.version
+            || request.resource.data.version == resource.data.version + 1);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // ---------- 4~6단계 자산·안전보건 정보 (공통 규칙, 해당 단계에서 전용 규칙으로 세분화) ----------
     function isAssetCollection(c) {
-      return c in ['designTemplates', 'accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
-                   'contents', 'educationMaterials', 'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
+      return c in ['accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
+                   'educationMaterials', 'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
     }
 
     match /{assetCollection}/{docId} {

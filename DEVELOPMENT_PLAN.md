@@ -84,6 +84,10 @@
 │   │   │   ├── brands/             # 브랜드 관리
 │   │   │   ├── settings/           # 환경설정
 │   │   │   ├── usage/              # AI 사용량 및 비용 관리
+│   │   │   ├── webtoon/            # (2단계) 웹툰 제작소
+│   │   │   ├── poster/ cardnews/ publishing/  # (3단계) 목록 + [id] 스튜디오
+│   │   │   ├── templates/          # (3단계) 디자인 템플릿
+│   │   │   ├── osmu/               # (3단계) 원소스 멀티유즈
 │   │   │   └── [module]/           # 미구현 메뉴 안내 (단계 표시)
 │   │   └── api/                    # Route Handlers (서버)
 │   │       ├── me/                 # 로그인 부트스트랩·프로필
@@ -94,12 +98,18 @@
 │   ├── components/
 │   │   ├── ui/                     # shadcn/ui 스타일 기본 컴포넌트
 │   │   ├── layout/                 # AppShell, Sidebar, Topbar, 상태 화면
-│   │   └── projects/               # 프로젝트 공용 컴포넌트
+│   │   ├── projects/               # 프로젝트 공용 컴포넌트
+│   │   ├── webtoon/                # (2단계) 웹툰 단계별 화면
+│   │   ├── design/                 # (3단계) 공용 디자인 편집기(좌 도구·중앙 캔버스·우 속성/레이어), Konva 렌더러
+│   │   ├── content/                # (3단계) 스튜디오 틀, AI 편집 패널, 이미지·출력 패널, 원소스 배너
+│   │   └── poster/ cardnews/ publishing/ templates/ osmu/   # (3단계) 제작소별 화면
 │   ├── lib/                        # 클라이언트·공용 모듈
 │   │   ├── auth/                   # roles.ts(권한 매트릭스), auth-provider.tsx
 │   │   ├── config/                 # nav.ts(메뉴), defaults.ts(기본 설정·업로드 정책)
 │   │   ├── data/                   # Firestore 데이터 계층 (projects, brands, storage...)
-│   │   ├── domain/                 # 타입·상수·계절 이슈
+│   │   ├── domain/                 # 타입·상수·계절 이슈 (content.ts: 3단계 규격·유형)
+│   │   ├── design/                 # (3단계) 내장 템플릿, 슬롯 채우기·글자 맞춤·비례 조정, 콘텐츠 구성
+│   │   ├── content/                # (3단계) AI JSON 스키마, 게시 HTML
 │   │   ├── ai/                     # 비용 계산·멱등키 (순수 함수)
 │   │   ├── firebase/               # 클라이언트 SDK 초기화
 │   │   └── validation/             # zod 스키마·업로드 검증
@@ -142,17 +152,18 @@
 | ✅ `aiUsageLogs/{id}` | feature, kind, model, tokens, imageCount, estimatedCostUsd, costBasis, success, projectId, day, month | → projects, aiJobs | 서버 |
 | ✅ `aiUsageMonthly/{orgId_YYYYMM}` | totalUsd, calls, textCalls, imageGenerations, imageEdits, byModel{}, byProject{} | 월별 집계(원자적 increment) | 서버 |
 | ✅ `auditLogs/{id}` | uid, action, targetType, targetId, details | | 서버 |
-| ⏳ `contents/{id}` | projectId, kind(webtoon/poster/...), sourceRef, status, needsUpdate | 원소스 멀티유즈 결과물 | 3단계 |
+| ✅ `contents/{id}` | projectId(불변), kind(poster/cardnews/publishing, 불변·프로젝트 contentType과 일치), step, title, basics{유형·규격·디자인·템플릿·브랜드·캐릭터 등}, copy(사용자가 적용한 문구), copyMeta{generatedBy, model, verified, revisions[]}, pages[{id, role, label, doc}](≤30), images[{id, path, url, kind, target, prompt, model, quality, size, costUsd}](≤300), reviewChecked, published{url, at, by} | N:1 projects(프로젝트와 함께 생성) | 클라이언트(Rules: 프로젝트 소유자·관리자) + 서버(AI 이미지 추가) |
 | ✅ `webtoonEpisodes/{id}` | projectId(불변), basics{title,series,episodeNo,topic,purpose,audience,brandId,industry,accidentType,style,format,panelCount,tone,basedOnRealAccident}, sources{text(익명화본만), findings, confirmedBy/At, analysis}, characterIds[], backgroundIds[], story, storyVerified, editor{layers[],height,background}, reviewChecked, step, ownerId | N:1 projects (프로젝트 생성 시 함께 생성) | 클라이언트(Rules: 프로젝트 소유자·관리자) + 서버(분석 결과) |
 | ✅ `webtoonPanels/{id}` | episodeId, projectId, order, scene, action, camera, dialogue[{speaker,text}], caption, characterIds[], backgroundId, prompt, promptEdited, images[{id, path, url, prompt, model, mode(generate/edit/upload), costUsd, createdAt}], currentImageId | N:1 episodes | 클라이언트(텍스트) + 서버(AI 이미지 추가) |
 | ✅ `characters/{id}` | name, type, role, personality, speech, appearance(고정 외형), outfit, ppe, images{front,side,back,full,expression}(StoredFile), referencePrompt, isOfficial(관리자만), usageCount | | 클라이언트(Rules) + 서버(AI 참조 이미지) |
 | ✅ `backgrounds/{id}`, `imageAssets/{id}` | name, category, description, tags[], favorite, source, license, file, usageCount | | 클라이언트(Rules: 소유자·관리자, 사용횟수 +1만 누구나) |
-| ⏳ `designTemplates/{id}` | kind, spec(size/dpi), layers, thumbnail | | 3단계 |
+| ✅ `designTemplates/{id}` | kind(webtoon/poster/cardnews/thumbnail), name, description, doc(레이어·슬롯, 이미지·로고·컷 자리는 비움), usageCount | 내장 템플릿은 코드(`src/lib/design/templates.ts`) | 클라이언트(Rules: 작성자·관리자 수정/삭제, 사용횟수 +1만 누구나) |
+| ✅ `topics/{id}` | 원소스 주제: title, topic, industry, accidentType, workType, summary, hazards[], causes[], preventions[], rules[], keyMessage, laws[], notes, version(1부터 +1씩), history[{version, at, by, note, snapshot}](최근 30) | ← projects.sourceRef{kind:"topic", id, title, version} | 클라이언트(Rules: 버전 유지 또는 +1만, 삭제는 관리자) |
 | ✅ `prompts/{id}` | title, kind, body, note, tags[], version, history[{version, body, note, at, by}](최근 50개), favorite, usageCount | | 클라이언트(Rules) |
 | ⏳ `accidentCases/{id}` | title, occurredAt, place, industry, accidentType, workType, summary, causes{direct,indirect,root,human,material,management}, hazards[], result, prevention[], laws[], files[], source, anonymized, fieldStatus{field: confirmed|unconfirmed}, linkedContents[] | ← contents.sourceRef | 4단계 |
 | ⏳ `legalReferences/{id}` | lawName, article, text, effectiveDate, sourceOrg, sourceUrl, publishedAt, collectedAt, verifiedAt, verificationStatus | | 4단계 |
 | ⏳ `safetyRules/{id}`, `industryHazards/{id}` | industry, work, hazard, likelihood(1~5), severity(1~4), controls[] | | 4단계 |
-| ⏳ `educationMaterials/{id}`, `ebooks/{id}`, `publishingPackages/{id}` | 산출물 구조·파일 경로 | → projects | 3·5단계 |
+| ⏳ `educationMaterials/{id}`, `ebooks/{id}` | 산출물 구조·파일 경로 | → projects | 5단계 (홈페이지 게시자료는 `contents`(kind=publishing)로 구현) |
 | ⏳ `calendarEvents/{id}` | type, date, rrule, reminders[], projectId | | 6단계 |
 | ⏳ `reviewRecords/{id}`, `approvalRecords/{id}` | targetId, checks[{item, level: ok/check/recommend/critical/expert}], reviewer, decision | | 4·6단계 |
 | ⏳ `notifications/{id}` | uid, type, title, read | | 6단계 |
@@ -160,7 +171,9 @@
 ### 3.3 인덱스
 `firestore.indexes.json` 참조 — `projects(orgId, updatedAt desc)`, `projectVersions(orgId, projectId, versionNo desc)`,
 `aiUsageLogs(orgId, month, createdAt desc)`, `auditLogs(orgId, createdAt desc)`. 배포: `firebase deploy --only firestore:indexes`.
-2단계 컬렉션은 등호 조건(`orgId`, `episodeId`)만 사용하고 정렬은 클라이언트에서 하므로 추가 복합 인덱스가 필요 없다.
+**원소스 연결 규칙**: 결과물의 원본 참조는 `projects.sourceRef`에만 둔다. `sourceRef.version < topics.version`이면 '변경 확인 필요'를 표시하고, 사용자가 [변경 확인 완료]를 누르면 `sourceRef.version`만 갱신한다(결과물 내용은 자동 변경하지 않음).
+
+2·3단계 컬렉션은 등호 조건(`orgId`, `episodeId`, `projectId`, `sourceRef.id`)만 사용하고 정렬은 클라이언트에서 하므로 추가 복합 인덱스가 필요 없다.
 
 ### 3.4 Storage 경로
 ```
@@ -168,6 +181,7 @@ orgs/{orgId}/settings/{file}                  서비스 로고 (최고관리자)
 orgs/{orgId}/brands/{brandId}/{file}          브랜드 로고 (관리자)
 orgs/{orgId}/projects/{projectId}/**          프로젝트 자료·생성 이미지 (프로젝트 소유자 또는 관리자)
   └ webtoon/{episodeId}/{panelId}/{ts}_{generate|edit|upload}.png   컷 이미지 버전(서버 생성분 포함)
+  └ contents/{contentId}/{ts}_{target}.png   포스터·카드뉴스 페이지·썸네일 이미지(AI 생성·업로드)
 orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라이브러리
   └ characters/{characterId}/{view}_{ts}.png  캐릭터 참조 이미지(업로드·AI 생성)
 ```
@@ -224,6 +238,8 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | POST | `/api/webtoon/{episodeId}/story` | ai.generate + 편집 권한 | `{mode:create|revise, instruction, confirm:true}` 스토리·컷 구성 **제안** 반환(자동 저장 안 함) | ✅2 |
 | POST | `/api/webtoon/panels/{panelId}/image` | ai.generate + 편집 권한 | `{mode:generate|edit, quality, useReferences, referencePanelId, mask, confirmedEstimateUsd}` 컷 이미지 생성 또는 마스크 부분 수정(선택 영역 외부 원본 합성) → 새 버전 | ✅2 |
 | POST | `/api/characters/{id}/image` | ai.generate + 편집 권한 | `{view, style, quality, confirmedEstimateUsd}` 캐릭터 참조 이미지 생성(정면 이미지 참조) | ✅2 |
+| POST | `/api/contents/{id}/copy` | ai.generate + 편집 권한 | `{mode:create\|revise, instruction?, pageIndex?, current?, force}` 포스터 문구 / 카드뉴스 전체·한 페이지 / 게시글 **제안** 반환(저장 안 함). 원소스 주제를 문맥에 포함, 개인정보 잔존 시 422 | ✅3 |
+| POST | `/api/contents/{id}/image` | ai.generate + 편집 권한 | `{target(main·페이지 ID·썸네일 ID), prompt, quality, useReferences, confirmedEstimateUsd}` 이미지 생성(캐릭터 참조 최대 2장, 로고는 사용 안 함) → `images`에 추가. 409(비용 미확인)·402(한도) | ✅3 |
 
 AI 호출 공통 순서: 모델 확인 → 예상 비용 계산 → 사용자가 확인한 금액과 비교(불일치 409 `COST_CONFIRMATION_REQUIRED`) → 월 한도(402) → 중복 실행 방지(`aiJobs`) → 호출 → 저장 → 사용량 기록.
 출력(PNG/JPG/PDF/ZIP/JSON)은 서버 비용 없이 브라우저에서 생성한다.
@@ -318,8 +334,13 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 7. STEP 8 출력: PNG/JPG/PDF/컷별 이미지/ZIP/프로젝트 JSON, 해상도 부족 경고(300DPI 기준), 실제 재해 기반 안내문 템플릿
 8. 프롬프트 라이브러리 기본
 
-### 3단계: 콘텐츠 제작 확장
-포스터 제작소, 카드뉴스 제작소, 디자인 템플릿, 홈페이지 게시자료(HTML·썸네일·ZIP), 원소스 멀티유즈(`contents` + `sourceRef` + 원본 변경 시 `needsUpdate` 표시, 자동 변경 없음).
+### 3단계: 콘텐츠 제작 확장 — ✅ 완료 (2026-12-13)
+1. 공용 디자인 편집기(좌측 도구 · 중앙 캔버스 · 우측 속성/레이어 + AI 편집 패널) — 웹툰 편집기도 이 편집기로 이전
+2. 디자인 템플릿: 슬롯(title·subtitle·slogan·body·rules·causes·image·logo·footer·pageNo·notice·panel:N) 기반 내장 템플릿, 사용자 템플릿 저장·재사용, 비례 조정
+3. 포스터 제작소: 유형 14·디자인 9, A4/A3/사용자 지정, AI 문구 제안 → 대표 이미지 → 편집(AI 편집) → 실제 용지 크기 PDF
+4. 카드뉴스 제작소: 기본 8쪽 구성, AI 전체 구성 → 디자인 반영 → 이미지 일괄 생성 → 페이지별 편집·AI 다시 생성
+5. 홈페이지 게시자료: 원본 렌더링 이미지 + AI 게시글 + 썸네일(비율별·사용자 지정) + 미리보기 + ZIP, 게시 완료 수동 기록
+6. 원소스 멀티유즈: `topics`(버전·이력) → 결과물 생성(`projects.sourceRef`) → 원본 변경 시 '변경 확인 필요'(자동 변경 없음)
 
 ### 4단계: 안전보건 전문 기능
 산업재해 사례 DB(문서 업로드 → AI 추출, 미확인 표시), 법령 DB(공식 API·URL 등록·검증상태), 안전수칙·업종별 위험요인,
@@ -397,13 +418,39 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | STEP 8 출력: PNG/JPG(배율 1~3), PDF(A4 분할), 페이지 ZIP, 컷별 이미지 ZIP, 프로젝트 JSON, DPI 표시·300DPI 미달 경고, 실제 사례 재구성·AI 생성 안내문 | ✅ | 🧪 E2E(파일 검증) | 검토 확인 체크 전 다운로드 차단 |
 | 비용 확인 대화상자(예상 비용·이번 달 사용액·한도 초과 시 실행 차단) | ✅ | 🧪 E2E(409·402) | |
 
-### 3~6단계 (미구현)
-요청서 항목 중 1·2단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시(예: "3단계")가 붙어 있다.
+### 3단계 (완료)
+| 기능 | 상태 | 테스트 | 비고 |
+|---|:-:|:-:|---|
+| 공용 디자인 편집기(좌 도구·중앙 캔버스·우 속성/레이어, 실행취소, 자동 저장, 이탈 시 저장, 단축키), 웹툰 편집기 이전 + 컷 배치 템플릿 선택 | ✅ | 🧪 E2E(2·3단계) | 웹툰 편집 E2E(21개)로 회귀 확인 |
+| AI 편집 패널: 자연어 지시 → 비용 확인 → 수정안·변경 내용 표시 → [적용] 시에만 반영(실행취소 가능) | ✅ | 🧪 E2E(모의 API) | 포스터·카드뉴스 페이지·게시글. 웹툰은 2단계 스토리 수정 지시 사용 |
+| 디자인 템플릿: 포스터 4·안내문 2·캠페인·카드 3·썸네일 2 + 웹툰 배치 5종(세로·4·6·8·12컷), 미리보기, 사용자 템플릿 저장·재사용·이름 변경·삭제(확인) | ✅ | 🧪 단위 + E2E + Rules | 교육 PPT·TBM·전자책 템플릿은 5단계 |
+| 포스터: 유형 14·디자인 9, A4/A3/가로/사용자 지정(mm), AI 문구 제안·적용·검토 체크, 대표 이미지 AI 생성·업로드·버전 선택, 템플릿 다시 적용, 디자인 문구 반영(확인) | ✅ | 🧪 E2E(모의 API) | |
+| 포스터 출력: PNG/JPG(배율 1~3), PDF(실제 용지 mm), JSON, 검토 확인 전 차단 | ✅ | 🧪 E2E(A3 PDF 크기·3508×4960px) | |
+| 카드뉴스: 3~20쪽·구성 변경, 1:1·4:5·9:16, AI 전체 구성·적용, 디자인 반영(이미지 유지), 빈 페이지 이미지 일괄 생성(1회 비용 확인·진행률·402 시 중단), 페이지별 AI 다시 생성·AI 편집·이미지 | ✅ | 🧪 단위 + E2E | |
+| 카드뉴스 출력: 페이지 PNG/JPG ZIP, PDF(여러 쪽), JSON | ✅ | 🧪 E2E(ZIP 8장·PDF 8쪽) | |
+| 홈페이지 게시자료: 원본(웹툰 1600px 분할·포스터·카드) 렌더링, AI 게시글(법령 '미검증'), 대체 텍스트, SEO, 썸네일(비율 4종 + 사용자 지정, 편집기), 샌드박스 미리보기, ZIP, HTML·텍스트 복사, 게시 완료 기록(확인 후, 외부 전송 없음) | ✅ | 🧪 단위(HTML 이스케이프·URL) + E2E(ZIP 내용) | 자동 게시 없음 |
+| 원소스 멀티유즈: 주제 등록(개인정보 점검·익명화), 버전·이력, 결과물 생성(웹툰 사고편·수칙편, A3 포스터, 8쪽 카드뉴스, 게시자료), 연결 목록, 변경 확인 필요 표시·확인 완료 | ✅ | 🧪 단위 + E2E + Rules | 재해사례 DB 연결은 4단계, 교육자료·TBM·퀴즈·전자책은 5단계 |
+| Firestore Rules: contents(프로젝트 유형 일치·소유자), designTemplates, topics(버전 +1만), sourceRef 확인 | ✅ | 🧪 Rules 4개 | |
+| 프로젝트 상세·웹툰 화면의 원소스 배너, 프로젝트에서 각 제작소 열기 | ✅ | 🧪 E2E | |
+
+### 4~6단계 (미구현)
+요청서 항목 중 1~3단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시(예: "4단계")가 붙어 있다.
 
 ### 2단계 미검증·제약 사항
 - 실제 OpenAI 호출(텍스트·이미지 품질, 캐릭터 일관성, 마스크 편집 지원)은 API Key가 없어 **모의 서버(e2e/mock-openai.mjs)로만 검증**했다. 운영 전 환경설정 → 연결 테스트와 실제 컷 1장 생성으로 확인 필요.
 - 생성 해상도(최대 1536px)로는 A4 300DPI 인쇄에 미달할 수 있어 출력 화면에서 경고한다(업스케일 미제공).
-- 이미지 라이브러리의 AI 생성·태그 검색 고도화, 캐릭터 포즈 세트는 3단계에서 확장.
+- 이미지 라이브러리의 AI 생성·태그 검색 고도화, 캐릭터 포즈 세트는 이후 단계에서 확장.
+
+### 3단계 미검증·제약 사항
+- 실제 OpenAI 호출(문구 품질, 이미지 품질)은 **모의 서버로만 검증**했다. 운영 전 포스터 1장·카드뉴스 1세트로 확인 필요.
+- AI 이미지 해상도(최대 1536px)는 A3 300DPI 출력(3508×4960px)에서 확대되어 흐릴 수 있다. 글자·도형·로고는 출력 배율로 렌더링되어 선명하다. 업스케일은 미제공.
+- 글자 크기 자동 맞춤은 글자 폭 근사치 기반이라 일부 글꼴·영문 혼합에서 약간 넘치거나 작을 수 있다(편집기에서 조정).
+- 관련 법령은 항상 '미검증'으로 표시된다(법령 DB 검증은 4단계).
+- 게시자료의 이미지는 브라우저에서 렌더링(웹 게시용 최대 1200px, 웹툰은 1600px 높이로 분할)한다.
+- 웹툰 사용자 템플릿은 컷 자리(panel:N) 매핑만 적용하며, 컷 수가 다르면 부족분은 자동 배치로 보충한다.
+- 동시 편집 시 마지막 저장이 우선한다(실시간 공동 편집 없음).
+- 브랜드 로고가 들어간 포스터 출력은 단위 테스트로만 확인했고 E2E에는 포함하지 않았다. 썸네일 사용자 지정 크기 UI, HTML 클립보드 복사, 웹툰 세로형 외 배치 선택 UI도 E2E 미포함.
+- 교육 PPT·TBM·전자책 템플릿은 5단계에서 제공(템플릿 화면에 '예정' 표시).
 
 ---
 
@@ -412,15 +459,16 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 종류 | 명령 | 내용 | 1단계 결과 |
 |---|---|---|---|
 | 정적 검사 | `npm run lint`, `npm run typecheck` | ESLint(react-hooks 포함), TypeScript | 통과 |
-| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치 | 27개 통과 |
-| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권) | 26개 통과 |
-| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 | 1단계 23개 + 2단계 21개 통과 |
+| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치 | 44개 통과 |
+| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인) | 30개 통과 |
+| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 | 1단계 23개 + 2단계 21개 + 3단계 20개 통과 |
 | 빌드 | `npm run build` | 프로덕션 빌드(프리렌더 검증) | 통과 |
 | 수동 | 실제 Firebase/OpenAI 프로젝트 | Google 로그인, 실제 AI 연결 테스트, Vercel 배포 | 사용자 환경 설정 후 수행 필요 |
 
 단계별 추가 계획:
 - 2단계(수행): OpenAI 모의 서버 기반 E2E, 편집기 레이어·실행취소 E2E, 출력 파일 검증(PNG 크기·PDF 페이지 수·ZIP·JSON). 실제 키 수동 테스트는 운영 환경에서 필요.
-- 3·5단계: PPTX/DOCX/EPUB 산출물 파싱 검증.
+- 3단계(수행): 모의 API 기반 E2E, 출력 파일 검증(PDF 용지 크기·PNG 픽셀·ZIP 구성·HTML 내용).
+- 5단계: PPTX/DOCX/EPUB 산출물 파싱 검증.
 - 6단계: 작업 큐 중복 실행·재시도·취소 테스트, Cron 엔드포인트 인증 테스트.
 
 ### 1단계 테스트 중 발견·수정한 결함
@@ -440,3 +488,12 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 출력 화면 검토 확인 체크박스가 즉시 체크되지 않음 | Firestore 저장 후에만 상태 반영 | 낙관적 상태 반영 후 저장, 실패 시 되돌림 |
 | 익명화: "반장이"처럼 직함 뒤 조사가 붙은 이름 미탐지, "업체 근로자" 오탐 | 정규식 경계 조건 | 조사 1자 허용, 비이름 단어 목록 확장(단위 테스트 추가) |
 | 편집기 실행취소 버튼 상태가 렌더링 중 ref를 읽음 | React 규칙 위반(lint) | 이력 상태를 별도 state로 동기화 |
+
+### 3단계 테스트 중 발견·수정한 결함
+| 결함 | 원인 | 조치 |
+|---|---|---|
+| 편집기 도구·패널 및 카드뉴스 페이지 저장 함수가 렌더링 중 ref를 읽음 | React 규칙 위반(lint) | 저장은 이벤트 시점에만 최신 상태(ref)를 읽도록 변경 |
+| 원소스에서 만든 게시자료에 주제 연결이 빠질 수 있음 | 게시자료 생성 대화상자에 원소스 선택이 없음 | 모든 유형에 원소스 선택 표시(`?topic=` 자동 연결) |
+| 원소스 변경 확인 후 상세 화면 편집 폼이 이전 버전에 머무름 | 폼 초기값이 최초 로드 시에만 설정 | 수정 중이 아닐 때 새 버전으로 동기화 |
+| 1단계 E2E가 '포스터 = 개발 예정 메뉴'를 전제 | 3단계로 포스터 제작소가 실제 화면이 됨 | 개발 예정 확인을 교육자료(5단계) 기준으로 변경 |
+| 빌드 시 템플릿·게시 HTML 모듈 타입 오류 | `flatMap` 추론, 필터 비교 | 명시적 타입·`typeof` 검사 |

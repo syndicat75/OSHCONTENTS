@@ -45,8 +45,8 @@ export interface Project {
   publishedAt: TimestampLike;
   publishedUrl: string;
   reviewNote: string;
-  /** 원소스 멀티유즈: 원본 재해사례/주제 연결 (3단계 이후 사용) */
-  sourceRef: { kind: "accidentCase" | "topic"; id: string } | null;
+  /** 원소스 멀티유즈: 원본 주제(재해사례는 4단계) 연결. version = 연결·변경 확인 당시 원본 버전 */
+  sourceRef: { kind: "accidentCase" | "topic"; id: string; title?: string; version?: number } | null;
   versionCount: number;
   deleted: boolean;
   deletedAt: TimestampLike;

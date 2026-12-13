@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect } from "@/components/ui/native-select";
 import { EmptyState } from "@/components/ui/empty-state";
-import { WebtoonCanvas } from "./webtoon-canvas";
+import { WebtoonCanvas } from "@/components/design/design-canvas";
 import { useStudio } from "./context";
 
 /** 브라우저 캔버스 한 변 최대 크기(Safari 등 호환 고려) */

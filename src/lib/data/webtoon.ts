@@ -16,7 +16,7 @@ import {
 import { firebase } from "@/lib/firebase/client";
 import { createProject, EMPTY_PROJECT_INPUT, trashProject } from "./projects";
 import type { Project, StoredFile, UserProfile } from "@/lib/domain/types";
-import type { PanelImage, WebtoonBasics, WebtoonEpisode, WebtoonPanel } from "@/lib/domain/webtoon";
+import type { PanelImage, WebtoonBasics, WebtoonEpisode, WebtoonPanel, WebtoonSources } from "@/lib/domain/webtoon";
 
 export const DEFAULT_BASICS: WebtoonBasics = {
   title: "",
@@ -35,7 +35,7 @@ export const DEFAULT_BASICS: WebtoonBasics = {
   basedOnRealAccident: false,
 };
 
-function episodeData(profile: UserProfile, projectId: string, basics: WebtoonBasics) {
+function episodeData(profile: UserProfile, projectId: string, basics: WebtoonBasics, sources?: Partial<WebtoonSources>) {
   return {
     orgId: profile.orgId,
     ownerId: profile.uid,
@@ -43,7 +43,7 @@ function episodeData(profile: UserProfile, projectId: string, basics: WebtoonBas
     projectId,
     step: "basics",
     basics,
-    sources: { text: "", fileNames: [], anonymized: false, confirmedAt: null, confirmedBy: null, analysis: null },
+    sources: { text: "", fileNames: [], anonymized: false, confirmedAt: null, confirmedBy: null, analysis: null, ...sources },
     characterIds: [],
     backgroundIds: [],
     story: null,
@@ -57,8 +57,14 @@ function episodeData(profile: UserProfile, projectId: string, basics: WebtoonBas
 }
 
 /** 새 웹툰: 콘텐츠 제작 이력(프로젝트)과 웹툰 에피소드를 함께 생성 */
-export async function createWebtoon(profile: UserProfile, basics: WebtoonBasics): Promise<string> {
-  const projectId = await createProject(profile, {
+export async function createWebtoon(
+  profile: UserProfile,
+  basics: WebtoonBasics,
+  extra: { sourceRef?: Project["sourceRef"]; sources?: Partial<WebtoonSources> } = {},
+): Promise<string> {
+  const projectId = await createProject(
+    profile,
+    {
     ...EMPTY_PROJECT_INPUT,
     name: basics.title,
     title: basics.title,
@@ -68,10 +74,12 @@ export async function createWebtoon(profile: UserProfile, basics: WebtoonBasics)
     accidentType: basics.accidentType,
     brandId: basics.brandId,
     status: "inProgress",
-  });
+    },
+    { sourceRef: extra.sourceRef ?? null },
+  );
   try {
     const { db } = firebase();
-    const ref = await addDoc(collection(db, "webtoonEpisodes"), episodeData(profile, projectId, basics));
+    const ref = await addDoc(collection(db, "webtoonEpisodes"), episodeData(profile, projectId, basics, extra.sources));
     return ref.id;
   } catch (e) {
     await trashProject(profile, projectId).catch(() => {});

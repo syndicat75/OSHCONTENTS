@@ -262,3 +262,87 @@ describe("2단계: 캐릭터·라이브러리·웹툰", () => {
     await assertSucceeds(deleteDoc(doc(db("creator"), "webtoonPanels", "wp1")));
   });
 });
+
+/* ---------------- 3단계: 포스터·카드뉴스·게시자료, 템플릿, 원소스 ---------------- */
+const content = (ownerId: string, projectId: string, kind = "poster", extra: Record<string, unknown> = {}) => ({
+  orgId: ORG, ownerId, ownerName: ownerId, projectId, kind, step: "basics", title: "포스터", basics: {}, copy: null, copyMeta: null,
+  pages: [], images: [], reviewChecked: false, published: null, deleted: false, updatedBy: ownerId, ...extra,
+});
+const template = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+  orgId: ORG, ownerId, ownerName: ownerId, kind: "poster", name: "우리 포스터", description: "", doc: { width: 100, height: 100, background: "#fff", layers: [] },
+  tags: [], usageCount: 0, deleted: false, ...extra,
+});
+const topic = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+  orgId: ORG, ownerId, ownerName: ownerId, title: "믹서트럭 추락", topic: "3점 지지", industry: "", accidentType: "", workType: "", summary: "",
+  hazards: [], causes: [], preventions: [], rules: [], keyMessage: "", laws: [], notes: "", version: 1, history: [], tags: [], deleted: false, ...extra,
+});
+
+describe("3단계: 콘텐츠·템플릿·원소스", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const a = ctx.firestore();
+      await setDoc(doc(a, "projects", "p-poster"), project("creator", { contentType: "poster", sourceRef: { kind: "topic", id: "t1", title: "x", version: 1 } }));
+      await setDoc(doc(a, "projects", "p-card"), project("creator", { contentType: "cardnews" }));
+      await setDoc(doc(a, "contents", "ct1"), content("creator", "p-poster"));
+      await setDoc(doc(a, "designTemplates", "tp1"), template("creator"));
+      await setDoc(doc(a, "topics", "t1"), topic("creator"));
+    });
+  });
+
+  it("콘텐츠: 프로젝트 소유자만, 유형 일치, projectId·kind 변경 불가", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "contents", "c2"), content("creator", "p-poster")));
+    // 프로젝트 유형과 콘텐츠 유형 불일치
+    await assertFails(setDoc(doc(db("creator"), "contents", "c3"), content("creator", "p-card", "poster")));
+    await assertSucceeds(setDoc(doc(db("creator"), "contents", "c4"), content("creator", "p-card", "cardnews")));
+    // 남의 프로젝트에 연결, 다른 조직 프로젝트 연결, 소유자 위조
+    await assertFails(setDoc(doc(db("creator2"), "contents", "c5"), content("creator2", "p-poster")));
+    await assertFails(setDoc(doc(db("creator"), "contents", "c6"), content("creator", "p-other-org")));
+    await assertFails(setDoc(doc(db("creator"), "contents", "c7"), content("creator2", "p-poster")));
+    await assertFails(setDoc(doc(db("viewer"), "contents", "c8"), content("viewer", "p-poster")));
+    // 수정
+    await assertSucceeds(updateDoc(doc(db("creator"), "contents", "ct1"), { step: "copy" }));
+    await assertFails(updateDoc(doc(db("creator2"), "contents", "ct1"), { step: "copy" }));
+    await assertSucceeds(updateDoc(doc(db("manager"), "contents", "ct1"), { reviewChecked: true }));
+    await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { kind: "cardnews" }));
+    await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { projectId: "p-card" }));
+    await assertFails(updateDoc(doc(db("creator"), "contents", "ct1"), { pages: Array(31).fill({}) }));
+    // 읽기·삭제
+    await assertSucceeds(getDoc(doc(db("reviewer"), "contents", "ct1")));
+    await assertFails(getDoc(doc(db("outsider"), "contents", "ct1")));
+    await assertFails(deleteDoc(doc(db("creator"), "contents", "ct1")));
+    await assertSucceeds(deleteDoc(doc(db("manager"), "contents", "ct1")));
+  });
+
+  it("디자인 템플릿: 작성자·관리자 수정/삭제, 다른 제작자는 사용 횟수 +1만", async () => {
+    await assertSucceeds(setDoc(doc(db("creator2"), "designTemplates", "tp2"), template("creator2")));
+    await assertFails(setDoc(doc(db("creator2"), "designTemplates", "tp3"), template("creator2", { usageCount: 5 })));
+    await assertFails(setDoc(doc(db("creator2"), "designTemplates", "tp4"), template("creator2", { kind: "ppt" })));
+    await assertFails(setDoc(doc(db("viewer"), "designTemplates", "tp5"), template("viewer")));
+    await assertFails(updateDoc(doc(db("creator2"), "designTemplates", "tp1"), { name: "변경" }));
+    await assertSucceeds(updateDoc(doc(db("creator2"), "designTemplates", "tp1"), { usageCount: 1 }));
+    await assertFails(updateDoc(doc(db("creator2"), "designTemplates", "tp1"), { usageCount: 9 }));
+    await assertSucceeds(updateDoc(doc(db("creator"), "designTemplates", "tp1"), { name: "새 이름" }));
+    await assertFails(updateDoc(doc(db("creator"), "designTemplates", "tp1"), { kind: "cardnews" }));
+    await assertFails(deleteDoc(doc(db("creator2"), "designTemplates", "tp1")));
+    await assertSucceeds(deleteDoc(doc(db("creator"), "designTemplates", "tp1")));
+  });
+
+  it("원소스: v1로만 생성, 버전은 유지 또는 +1만, 삭제는 관리자", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "topics", "t2"), topic("creator")));
+    await assertFails(setDoc(doc(db("creator"), "topics", "t3"), topic("creator", { version: 5 })));
+    await assertFails(setDoc(doc(db("creator"), "topics", "t4"), topic("creator", { title: "" })));
+    await assertSucceeds(updateDoc(doc(db("creator"), "topics", "t1"), { summary: "개요", version: 2 }));
+    await assertFails(updateDoc(doc(db("creator"), "topics", "t1"), { version: 4 }));
+    await assertFails(updateDoc(doc(db("creator"), "topics", "t1"), { version: 1 }));
+    await assertFails(updateDoc(doc(db("creator2"), "topics", "t1"), { summary: "x" }));
+    await assertSucceeds(updateDoc(doc(db("manager"), "topics", "t1"), { summary: "관리자 수정" }));
+    await assertSucceeds(getDoc(doc(db("viewer"), "topics", "t1")));
+    await assertFails(deleteDoc(doc(db("creator"), "topics", "t1")));
+    await assertSucceeds(deleteDoc(doc(db("manager"), "topics", "t1")));
+  });
+
+  it("원소스 연결 결과물: 소유자가 변경 확인(버전 갱신), 다른 제작자는 불가", async () => {
+    await assertSucceeds(updateDoc(doc(db("creator"), "projects", "p-poster"), { "sourceRef.version": 2 }));
+    await assertFails(updateDoc(doc(db("creator2"), "projects", "p-poster"), { "sourceRef.version": 3 }));
+  });
+});

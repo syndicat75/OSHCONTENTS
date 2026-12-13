@@ -6,22 +6,36 @@ import { Circle, Ellipse, Group, Image as KImage, Layer, Line, Rect, Stage, Text
 import { orgFileUrl, loadImageElement } from "@/lib/storage-proxy";
 import { currentImage, type BubbleLayer, type EditorDoc, type EditorLayer, type WebtoonPanel } from "@/lib/domain/webtoon";
 
+/**
+ * 오프스크린 렌더링(출력·썸네일)용: 미리 불러온 이미지와 글꼴을 넘겨 첫 렌더에서 바로 그리도록 한다.
+ */
+export const CanvasPreloadContext = React.createContext<{ images?: Map<string, HTMLImageElement>; font?: string; exporting?: boolean }>({});
+
+/** 문서 한글 글꼴 패밀리(Noto Sans KR) */
+export function canvasFontFamily() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--font-noto-sans-kr").trim();
+  return v ? `${v}, sans-serif` : "'Noto Sans KR', sans-serif";
+}
+
 /** next/font가 지정한 한글 글꼴 패밀리(Noto Sans KR)를 캔버스에서도 사용 */
 export function useCanvasFont() {
+  const pre = React.useContext(CanvasPreloadContext).font;
   const [font, setFont] = React.useState("sans-serif");
   React.useEffect(() => {
     const v = getComputedStyle(document.documentElement).getPropertyValue("--font-noto-sans-kr").trim();
     const family = v ? `${v}, sans-serif` : "'Noto Sans KR', sans-serif";
     void document.fonts.ready.then(() => setFont(family));
   }, []);
-  return font;
+  return pre ?? font;
 }
 
 /** 조직 Storage 이미지를 동일 출처 blob URL로 불러와 캔버스 오염 없이 사용 */
 export function useOrgImage(path: string | null | undefined) {
+  const pre = React.useContext(CanvasPreloadContext).images;
+  const preloaded = path ? pre?.get(path) : undefined;
   const [img, setImg] = React.useState<{ path: string; el: HTMLImageElement } | null>(null);
   React.useEffect(() => {
-    if (!path) return;
+    if (!path || preloaded) return;
     let cancelled = false;
     orgFileUrl(path)
       .then(loadImageElement)
@@ -30,12 +44,13 @@ export function useOrgImage(path: string | null | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, preloaded]);
+  if (preloaded) return preloaded;
   return img && img.path === path ? img.el : null;
 }
 
 /** 이미지가 영역을 꽉 채우도록 잘라내기(cover) */
-function coverCrop(img: HTMLImageElement, w: number, h: number) {
+export function coverCrop(img: HTMLImageElement, w: number, h: number) {
   const ir = img.naturalWidth / img.naturalHeight;
   const r = w / h;
   if (ir > r) {
@@ -122,9 +137,25 @@ function BubbleNode({ layer, font, selected, onTail }: { layer: BubbleLayer; fon
   );
 }
 
-function ImageNode({ path, width, height }: { path: string; width: number; height: number }) {
-  const img = useOrgImage(path);
-  return img ? <KImage image={img} width={width} height={height} /> : <Rect width={width} height={height} fill="#F3F4F6" stroke="#D1D5DB" dash={[6, 4]} />;
+function ImageNode({ path, width, height, fit, font }: { path: string; width: number; height: number; fit?: "fill" | "cover" | "contain"; font: string }) {
+  const img = useOrgImage(path || null);
+  const exporting = React.useContext(CanvasPreloadContext).exporting;
+  if (img && fit === "contain") {
+    // 로고: 원본 비율 유지(늘이거나 자르지 않음)
+    const k = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+    const w = img.naturalWidth * k;
+    const h = img.naturalHeight * k;
+    return <KImage image={img} x={(width - w) / 2} y={(height - h) / 2} width={w} height={h} />;
+  }
+  if (img) return <KImage image={img} width={width} height={height} crop={fit === "cover" ? coverCrop(img, width, height) : undefined} />;
+  // 빈 이미지 자리는 편집 화면에서만 표시(출력물에는 그리지 않음)
+  if (exporting) return null;
+  return (
+    <>
+      <Rect width={width} height={height} fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={2} dash={[10, 6]} />
+      {!path && <Text width={width} height={height} align="center" verticalAlign="middle" text="이미지 자리" fontSize={Math.max(14, Math.min(40, width / 12))} fill="#6B7280" fontFamily={font} />}
+    </>
+  );
 }
 
 function LayerNode({ layer, panel, font, selected, onTail }: { layer: EditorLayer; panel?: WebtoonPanel; font: string; selected: boolean; onTail?: (x: number, y: number) => void }) {
@@ -141,14 +172,15 @@ function LayerNode({ layer, panel, font, selected, onTail }: { layer: EditorLaye
         </>
       );
     case "logo":
+      return <ImageNode path={layer.path} width={layer.width} height={layer.height} fit="contain" font={font} />;
     case "image":
-      return <ImageNode path={layer.path} width={layer.width} height={layer.height} />;
+      return <ImageNode path={layer.path} width={layer.width} height={layer.height} fit={layer.fit} font={font} />;
     case "rect":
       return <Rect width={layer.width} height={layer.height} fill={layer.fill} stroke={layer.stroke} strokeWidth={layer.strokeWidth} cornerRadius={layer.cornerRadius} />;
   }
 }
 
-export function WebtoonCanvas({
+export function DesignCanvas({
   doc,
   panels,
   scale,
@@ -159,7 +191,7 @@ export function WebtoonCanvas({
   stageRef,
 }: {
   doc: EditorDoc;
-  panels: WebtoonPanel[];
+  panels?: WebtoonPanel[];
   scale: number;
   interactive?: boolean;
   selectedId?: string | null;
@@ -170,7 +202,7 @@ export function WebtoonCanvas({
   const font = useCanvasFont();
   const trRef = React.useRef<Konva.Transformer>(null);
   const nodes = React.useRef(new Map<string, Konva.Group>());
-  const byPanel = React.useMemo(() => new Map(panels.map((p) => [p.id, p])), [panels]);
+  const byPanel = React.useMemo(() => new Map((panels ?? []).map((p) => [p.id, p])), [panels]);
   const selected = doc.layers.find((l) => l.id === selectedId);
 
   React.useEffect(() => {
@@ -241,3 +273,6 @@ export function WebtoonCanvas({
     </Stage>
   );
 }
+
+/** 2단계 호환 이름 */
+export const WebtoonCanvas = DesignCanvas;

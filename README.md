@@ -3,7 +3,7 @@
 산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 웹앱에서 수행하는 AI 기반 콘텐츠 통합 제작 플랫폼입니다.
 
 - 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
-- 현재 상태: **1단계(기본 시스템) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
+- 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
 - 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 
 > ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
@@ -23,7 +23,18 @@
 | AI 기반 | 서버 전용 AI 게이트웨이(예상 비용 → 월 한도 → 중복 실행 방지 → 호출 → 사용량 기록), AI 사용량 화면 |
 | 기타 | 사이드바 접기·모바일 메뉴, 라이트/다크 모드, 반응형, PWA 설치, 미구현 메뉴의 단계 안내 |
 
-웹툰·포스터·카드뉴스·교육자료 등 제작소는 2~6단계에서 순차 구현합니다(사이드바에 단계 표시).
+## 2·3단계에서 추가된 기능
+
+| 영역 | 기능 |
+|---|---|
+| AI 웹툰 제작소(2단계) | 캐릭터·배경·프롬프트 라이브러리, 자료 익명화·AI 분석, 스토리·콘티, 컷 이미지 생성·마스크 부분 수정, 편집기, PNG/PDF/ZIP 출력 |
+| AI 포스터 제작소 | 포스터 유형 14종·디자인 9종, A4/A3/사용자 지정 규격(150DPI 편집·2배 출력 시 300DPI), AI 문구(제목·부제·슬로건·수칙·원인·이미지 설명) 제안 → 적용, 대표 이미지 AI 생성·업로드, 편집기 + **AI 편집 패널**, PNG/JPG/PDF(실제 용지 크기)/JSON |
+| AI 카드뉴스 제작소 | 기본 8쪽 구성(표지→문제 제기→사례→위험요인→원인→올바른 방법→안전수칙→마무리), 3~20쪽, 1:1·4:5·9:16, AI 전체 구성, 빈 페이지 이미지 일괄 생성, 페이지별 편집·AI 다시 생성·AI 편집, PNG ZIP·PDF |
+| 디자인 템플릿 | 웹툰 세로형·4/6/8/12컷, 포스터 4종·사고사례 안내문·안전수칙 안내문·캠페인, 카드뉴스 3종, 썸네일 2종 미리보기, 편집기에서 **우리 회사 템플릿으로 저장**·재사용·이름 변경·삭제 |
+| 홈페이지 게시자료 | 완성된 웹툰·포스터·카드뉴스 → AI 게시글(도입·배경·사례·원인·위험요인·관련 법령(미검증 표시)·예방대책·수칙·마무리·해시태그·대체 텍스트·SEO), 썸네일(1.91:1·16:9·1:1·4:3·사용자 지정), 안전한 HTML 미리보기, ZIP(HTML·텍스트·SEO·법령/예방대책·이미지·썸네일), 게시 완료 수동 기록(**자동 게시 없음**) |
+| 원소스 멀티유즈 | 주제·재해사례 등록(개인정보 점검·익명화) → 사고 발생편/안전수칙편 웹툰·A3 포스터·8쪽 카드뉴스·게시자료 생성, 결과물별 독립 관리, 원본 수정 시 버전·이력 기록과 결과물 **'변경 확인 필요' 표시(자동 변경 없음)** |
+
+교육자료·TBM·전자책·퀴즈(5단계), 재해사례·법령 DB·AI 기획·AI 검토(4단계), 캘린더·예약 제작(6단계)은 사이드바에 단계가 표시됩니다.
 
 ---
 
@@ -117,6 +128,13 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 - 생성 이미지에는 글자를 넣지 않도록 지시하고, 말풍선·텍스트·로고는 편집기에서 레이어로 넣습니다. 회사 로고는 브랜드 관리에 등록한 원본 이미지를 그대로 사용합니다.
 - 생성 해상도로는 A4 300DPI 인쇄에 부족할 수 있어 출력 화면에 DPI와 경고를 표시합니다.
 
+### 포스터·카드뉴스·게시자료(3단계) 사용 시 참고
+- AI 문구·이미지·게시글은 모두 **제안**으로 표시되고 [적용]을 눌러야 반영됩니다. AI 편집 패널도 수정안과 변경 내용을 먼저 보여 줍니다.
+- 관련 법령·사고 사례는 항상 '미검증'으로 표시되며 ZIP의 `laws_and_preventions.txt`에도 원문 확인 안내가 들어갑니다.
+- 회사 로고는 브랜드에 등록된 원본 파일을 그대로 넣고(비율 유지) AI 이미지 생성에는 사용하지 않습니다.
+- A3 포스터의 300DPI 출력(3508×4960px)은 템플릿·글자 기준이며, AI 생성 이미지 자체 해상도(최대 1536px)는 확대되어 인쇄 시 흐릴 수 있습니다.
+- 홈페이지 게시는 자동으로 하지 않습니다. ZIP·HTML·텍스트를 받아 직접 게시한 뒤 [게시 완료 기록]에 주소를 남기세요.
+
 ## Vercel 배포
 
 1. GitHub 저장소를 Vercel에 Import (Framework: Next.js, 기본 빌드 명령 그대로).
@@ -142,17 +160,17 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 | `npm run test:unit` | 단위 테스트 |
 | `npm run test:rules` | Firestore·Storage 보안 규칙 테스트(에뮬레이터 자동 실행, Java 필요) |
 | `npm test` | 단위 + 규칙 테스트 |
-| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1·2단계. 2단계는 OpenAI 모의 서버 사용·과금 없음. `E2E_ONLY=stage2`로 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
+| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1~3단계. 2·3단계는 OpenAI 모의 서버 사용·과금 없음. `E2E_ONLY=stage3`처럼 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
 
 ---
 
 ## 프로젝트 구조 요약
 
 ```
-src/app/(app)/*      인증 후 화면 (dashboard, projects, brands, settings, usage, [module])
+src/app/(app)/*      인증 후 화면 (dashboard, projects, webtoon, poster, cardnews, publishing, templates, osmu, …, [module])
 src/app/api/*        서버 API (토큰·권한 검증)
-src/components/*     UI·레이아웃·공용 컴포넌트
-src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증
+src/components/*     UI·레이아웃·공용 컴포넌트, design/(공용 디자인 편집기·렌더러), content/(포스터·카드뉴스·게시자료 공용)
+src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증, design/(템플릿·슬롯 채우기), content/(AI 스키마·게시 HTML)
 src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이)
 firestore.rules      Firestore 보안 규칙     storage.rules   Storage 보안 규칙
 tests/ e2e/          단위·규칙·E2E 테스트
