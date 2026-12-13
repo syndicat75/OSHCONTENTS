@@ -153,21 +153,116 @@ service cloud.firestore {
       allow delete: if inOrg(resource.data.orgId) && isManager();
     }
 
-    // ---------- 콘텐츠 자산·안전보건 정보 (2~5단계에서 사용, 공통 규칙) ----------
+    // ---------- 2단계: 웹툰 제작·자산 라이브러리 ----------
+    function ownerOrManager(d) {
+      return isManager() || d.get('ownerId', '') == request.auth.uid;
+    }
+    // 생성: 제작자 이상, 본인 조직·본인 소유로만
+    function creatorCreate() {
+      return active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId
+        && request.resource.data.ownerId == request.auth.uid;
+    }
+    function stableKeys() {
+      return unchanged(['orgId', 'ownerId', 'createdAt']);
+    }
+    // 다른 사람의 자산을 '사용'할 때 사용 횟수만 1 증가
+    function usageIncrementOnly() {
+      return changed().hasOnly(['usageCount'])
+        && request.resource.data.usageCount == resource.data.get('usageCount', 0) + 1;
+    }
+
+    function validCharacter(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.isOfficial is bool
+        && d.images is map
+        && d.tags is list && d.tags.size() <= 30
+        && d.referencePrompt is string && d.referencePrompt.size() <= 2000
+        && d.deleted is bool;
+    }
+
+    match /characters/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 회사 공식 캐릭터 지정은 관리자만
+      allow create: if creatorCreate() && validCharacter(request.resource.data)
+        && (isManager() || request.resource.data.isOfficial == false);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys()
+        && validCharacter(request.resource.data)
+        && (isManager()
+            || (resource.data.ownerId == request.auth.uid
+                && resource.data.isOfficial == false
+                && request.resource.data.isOfficial == false));
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    function isLibrary(c) {
+      return c in ['backgrounds', 'imageAssets', 'prompts'];
+    }
+    function validLibraryItem(d) {
+      return (d.get('name', d.get('title', '')) is string)
+        && d.get('name', d.get('title', '')).size() > 0
+        && d.get('name', d.get('title', '')).size() <= 120
+        && d.tags is list && d.tags.size() <= 30
+        && d.deleted is bool;
+    }
+
+    match /{library}/{id} {
+      allow read: if isLibrary(library) && inOrg(resource.data.orgId);
+      allow create: if isLibrary(library) && creatorCreate() && validLibraryItem(request.resource.data);
+      allow update: if isLibrary(library) && inOrg(resource.data.orgId) && isCreatorUp()
+        && (usageIncrementOnly()
+            || (stableKeys() && ownerOrManager(resource.data) && validLibraryItem(request.resource.data)));
+      allow delete: if isLibrary(library) && inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
+    }
+
+    function projectDoc(id) {
+      return get(/databases/$(database)/documents/projects/$(id)).data;
+    }
+    function episodeDoc(id) {
+      return get(/databases/$(database)/documents/webtoonEpisodes/$(id)).data;
+    }
+
+    match /webtoonEpisodes/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 연결된 프로젝트의 소유자(또는 관리자)만 웹툰 생성
+      allow create: if creatorCreate()
+        && request.resource.data.deleted == false
+        && projectDoc(request.resource.data.projectId).orgId == me().orgId
+        && (isManager() || projectDoc(request.resource.data.projectId).ownerId == request.auth.uid);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && stableKeys() && unchanged(['projectId'])
+        && ownerOrManager(resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    match /webtoonPanels/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 컷 소유자 = 웹툰 소유자 (관리자가 추가한 컷도 웹툰 소유자가 계속 편집 가능)
+      allow create: if active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId
+        && episodeDoc(request.resource.data.episodeId).orgId == me().orgId
+        && request.resource.data.ownerId == episodeDoc(request.resource.data.episodeId).ownerId
+        && request.resource.data.projectId == episodeDoc(request.resource.data.episodeId).projectId
+        && (isManager() || episodeDoc(request.resource.data.episodeId).ownerId == request.auth.uid)
+        && request.resource.data.images is list;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && unchanged(['orgId', 'ownerId', 'createdAt', 'episodeId', 'projectId'])
+        && request.resource.data.images is list
+        && ownerOrManager(resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
+    }
+
+    // ---------- 3~6단계 자산·안전보건 정보 (공통 규칙, 해당 단계에서 전용 규칙으로 세분화) ----------
     function isAssetCollection(c) {
-      return c in ['characters', 'backgrounds', 'imageAssets', 'designTemplates', 'prompts',
-                   'accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
-                   'contents', 'webtoonEpisodes', 'webtoonPanels', 'educationMaterials',
-                   'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
+      return c in ['designTemplates', 'accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
+                   'contents', 'educationMaterials', 'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
     }
 
     match /{assetCollection}/{docId} {
       allow read: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId);
-      allow create: if isAssetCollection(assetCollection) && active() && isCreatorUp()
-        && request.resource.data.orgId == me().orgId;
+      allow create: if isAssetCollection(assetCollection) && creatorCreate();
       allow update: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isCreatorUp()
-        && unchanged(['orgId', 'createdAt'])
-        && (isManager() || resource.data.get('ownerId', '') == request.auth.uid);
+        && stableKeys() && ownerOrManager(resource.data);
       allow delete: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isManager();
     }
 

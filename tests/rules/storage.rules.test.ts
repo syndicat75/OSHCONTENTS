@@ -25,6 +25,8 @@ beforeAll(async () => {
     await setDoc(doc(a, "users", "creator"), { role: "creator", orgId: ORG });
     await setDoc(doc(a, "users", "viewer"), { role: "viewer", orgId: ORG });
     await setDoc(doc(a, "users", "outsider"), { role: "superAdmin", orgId: "org-b" });
+    await setDoc(doc(a, "users", "creator2"), { role: "creator", orgId: ORG });
+    await setDoc(doc(a, "projects", "p1"), { orgId: ORG, ownerId: "creator" });
   });
 });
 
@@ -53,6 +55,10 @@ describe("Storage", () => {
   it("프로젝트 자료: 제작자 이상, 문서·이미지만, 크기 제한", async () => {
     await assertSucceeds(uploadBytes(ref(st("creator"), `orgs/${ORG}/projects/p1/ref.pdf`), png, { contentType: "application/pdf" }));
     await assertFails(uploadBytes(ref(st("viewer"), `orgs/${ORG}/projects/p1/ref.pdf`), png, { contentType: "application/pdf" }));
+    // 다른 제작자의 프로젝트 경로·존재하지 않는 프로젝트에는 업로드 불가, 관리자는 가능
+    await assertFails(uploadBytes(ref(st("creator2"), `orgs/${ORG}/projects/p1/x.png`), png, { contentType: "image/png" }));
+    await assertFails(uploadBytes(ref(st("creator"), `orgs/${ORG}/projects/nope/x.png`), png, { contentType: "image/png" }));
+    await assertSucceeds(uploadBytes(ref(st("manager"), `orgs/${ORG}/projects/p1/webtoon/e1/x.png`), png, { contentType: "image/png" }));
     await assertFails(uploadBytes(ref(st("creator"), `orgs/${ORG}/projects/p1/run.sh`), png, { contentType: "application/x-sh" }));
     const big = new Uint8Array(31 * 1024 * 1024);
     await assertFails(uploadBytes(ref(st("creator"), `orgs/${ORG}/projects/p1/big.pdf`), big, { contentType: "application/pdf" }));

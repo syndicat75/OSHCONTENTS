@@ -190,9 +190,75 @@ describe("서버 전용 컬렉션", () => {
   it("정의되지 않은 컬렉션 차단", async () => {
     await assertFails(setDoc(doc(db("admin"), "random", "x"), { a: 1 }));
   });
-  it("자산 컬렉션 공통 규칙(캐릭터)", async () => {
-    await assertSucceeds(setDoc(doc(db("creator"), "characters", "c1"), { orgId: ORG, ownerId: "creator", name: "김안전" }));
-    await assertFails(setDoc(doc(db("viewer"), "characters", "c2"), { orgId: ORG, ownerId: "viewer" }));
+});
+
+const character = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+  orgId: ORG, ownerId, name: "김안전", type: "worker", referencePrompt: "", images: {}, isOfficial: false, tags: [], deleted: false, ...extra,
+});
+const episode = (ownerId: string, projectId: string) => ({
+  orgId: ORG, ownerId, projectId, step: "basics", basics: {}, deleted: false, characterIds: [], backgroundIds: [],
+});
+const panel = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+  orgId: ORG, ownerId, projectId: "p-creator", episodeId: "e1", order: 0, scene: "", images: [], currentImageId: null, ...extra,
+});
+
+describe("2단계: 캐릭터·라이브러리·웹툰", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const a = ctx.firestore();
+      await setDoc(doc(a, "characters", "c-official"), character("manager", { isOfficial: true }));
+      await setDoc(doc(a, "prompts", "pr1"), { orgId: ORG, ownerId: "manager", title: "기본", body: "x", tags: [], deleted: false, usageCount: 0 });
+      await setDoc(doc(a, "webtoonEpisodes", "e1"), episode("creator", "p-creator"));
+      await setDoc(doc(a, "webtoonPanels", "wp1"), panel("creator"));
+    });
+  });
+
+  it("캐릭터: 제작자 생성, 공식 지정은 관리자만, 타인 수정 불가", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "characters", "c1"), character("creator")));
+    await assertFails(setDoc(doc(db("creator"), "characters", "c2"), character("creator", { isOfficial: true })));
+    await assertFails(setDoc(doc(db("creator"), "characters", "c3"), character("creator2")));
+    await assertFails(setDoc(doc(db("viewer"), "characters", "c4"), character("viewer")));
     await assertFails(updateDoc(doc(db("creator2"), "characters", "c1"), { name: "변경" }));
+    await assertFails(updateDoc(doc(db("creator"), "characters", "c1"), { isOfficial: true }));
+    await assertSucceeds(updateDoc(doc(db("manager"), "characters", "c1"), { isOfficial: true }));
+    // 공식 캐릭터는 관리자만 수정
+    await assertFails(updateDoc(doc(db("creator"), "characters", "c1"), { name: "변경" }));
+    await assertFails(deleteDoc(doc(db("creator"), "characters", "c1")));
+    await assertFails(getDoc(doc(db("outsider"), "characters", "c-official")));
+  });
+
+  it("라이브러리: 소유자·관리자 수정/삭제, 다른 제작자는 사용 횟수 +1만", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "backgrounds", "bg1"), { orgId: ORG, ownerId: "creator", name: "레미콘 공장", tags: [], deleted: false, usageCount: 0 }));
+    await assertFails(setDoc(doc(db("creator"), "backgrounds", "bg2"), { orgId: ORG, ownerId: "creator", name: "", tags: [], deleted: false }));
+    await assertFails(updateDoc(doc(db("creator"), "prompts", "pr1"), { body: "변경" }));
+    await assertSucceeds(updateDoc(doc(db("creator"), "prompts", "pr1"), { usageCount: 1 }));
+    await assertFails(updateDoc(doc(db("creator"), "prompts", "pr1"), { usageCount: 10 }));
+    await assertFails(deleteDoc(doc(db("creator2"), "backgrounds", "bg1")));
+    await assertSucceeds(deleteDoc(doc(db("creator"), "backgrounds", "bg1")));
+    await assertFails(updateDoc(doc(db("viewer"), "prompts", "pr1"), { usageCount: 2 }));
+  });
+
+  it("웹툰: 프로젝트 소유자만 생성, 다른 제작자 수정 불가, 검토자 읽기", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "webtoonEpisodes", "e2"), episode("creator", "p-creator")));
+    await assertFails(setDoc(doc(db("creator2"), "webtoonEpisodes", "e3"), episode("creator2", "p-creator")));
+    await assertFails(setDoc(doc(db("creator"), "webtoonEpisodes", "e4"), episode("creator", "p-other-org")));
+    await assertSucceeds(getDoc(doc(db("reviewer"), "webtoonEpisodes", "e1")));
+    await assertFails(updateDoc(doc(db("creator2"), "webtoonEpisodes", "e1"), { step: "story" }));
+    await assertFails(updateDoc(doc(db("creator"), "webtoonEpisodes", "e1"), { projectId: "x" }));
+    await assertSucceeds(updateDoc(doc(db("manager"), "webtoonEpisodes", "e1"), { step: "story" }));
+  });
+
+  it("컷: 웹툰 소유자 기준 생성·수정·삭제, 소유자 위조 차단", async () => {
+    await assertSucceeds(setDoc(doc(db("creator"), "webtoonPanels", "wp2"), panel("creator")));
+    await assertFails(setDoc(doc(db("creator"), "webtoonPanels", "wp3"), panel("creator2")));
+    await assertFails(setDoc(doc(db("creator2"), "webtoonPanels", "wp4"), panel("creator2")));
+    // 관리자가 추가해도 소유자는 웹툰 소유자
+    await assertSucceeds(setDoc(doc(db("manager"), "webtoonPanels", "wp5"), panel("creator")));
+    await assertFails(setDoc(doc(db("manager"), "webtoonPanels", "wp6"), panel("manager")));
+    await assertFails(updateDoc(doc(db("creator2"), "webtoonPanels", "wp1"), { scene: "x" }));
+    await assertFails(updateDoc(doc(db("creator"), "webtoonPanels", "wp1"), { episodeId: "e2" }));
+    await assertSucceeds(updateDoc(doc(db("creator"), "webtoonPanels", "wp1"), { scene: "변경" }));
+    await assertFails(deleteDoc(doc(db("reviewer"), "webtoonPanels", "wp1")));
+    await assertSucceeds(deleteDoc(doc(db("creator"), "webtoonPanels", "wp1")));
   });
 });

@@ -36,7 +36,9 @@ export async function recordUsage(r: UsageRecord) {
   const now = new Date();
   const batch = db.batch();
   const logRef = db.collection("aiUsageLogs").doc();
-  batch.set(logRef, { ...r, day: now.toISOString().slice(0, 10), month: yyyymm(now), createdAt: FieldValue.serverTimestamp() });
+  // undefined 값은 Firestore에 저장할 수 없으므로 제거(예: 사용량 정보를 반환하지 않는 이미지 API)
+  const clean = Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
+  batch.set(logRef, { ...clean, day: now.toISOString().slice(0, 10), month: yyyymm(now), createdAt: FieldValue.serverTimestamp() });
 
   if (r.success) {
     const monthRef = db.collection("aiUsageMonthly").doc(monthlyDocId(r.orgId, now));

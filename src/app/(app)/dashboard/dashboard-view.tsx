@@ -309,7 +309,7 @@ function QuickCreate() {
     <div className="flex flex-wrap gap-2" aria-label="빠른 콘텐츠 제작">
       {QUICK.map(({ type, label, icon: Icon }) => (
         <Button key={type} asChild variant="outline" size="sm">
-          <Link href={`/projects?new=${type}`}>
+          <Link href={type === "webtoon" ? "/webtoon?new=1" : `/projects?new=${type}`}>
             <Icon /> {label}
           </Link>
         </Button>

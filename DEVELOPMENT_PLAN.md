@@ -128,7 +128,7 @@
 - 삭제는 원칙적으로 소프트 삭제(`deleted`, `deletedAt`) → 관리자만 영구 삭제.
 - 스키마 변경 시 기존 필드를 삭제하지 않고 추가 방식으로 진행하며, 읽기 측은 기본값 병합(`deepMergeSettings` 패턴)으로 하위 호환을 보장한다.
 
-### 3.2 컬렉션 (✅ 1단계 사용 중 / ⏳ 이후 단계)
+### 3.2 컬렉션 (✅ 사용 중 / ⏳ 이후 단계)
 
 | 컬렉션 | 주요 필드 | 관계 | 쓰기 주체 |
 |---|---|---|---|
@@ -143,12 +143,12 @@
 | ✅ `aiUsageMonthly/{orgId_YYYYMM}` | totalUsd, calls, textCalls, imageGenerations, imageEdits, byModel{}, byProject{} | 월별 집계(원자적 increment) | 서버 |
 | ✅ `auditLogs/{id}` | uid, action, targetType, targetId, details | | 서버 |
 | ⏳ `contents/{id}` | projectId, kind(webtoon/poster/...), sourceRef, status, needsUpdate | 원소스 멀티유즈 결과물 | 3단계 |
-| ⏳ `webtoonEpisodes/{id}` | projectId, series, episodeNo, style, outputSpec, story, characters[] | N:1 projects | 2단계 |
-| ⏳ `webtoonPanels/{id}` | episodeId, order, scene, dialogue[], camera, prompt, references[], images[{version, path, prompt, model, createdAt}], currentVersion, layers | N:1 episodes | 2단계 |
-| ⏳ `characters/{id}` | name, type, role, personality, speech, appearance, outfit, ppe, images{front,side,back,full,expressions[],poses[]}, referencePrompt, isOfficial, usage[] | | 2단계 |
-| ⏳ `backgrounds/{id}`, `imageAssets/{id}` | category, tags[], favorite, source, license, usage[], file | | 2단계 |
+| ✅ `webtoonEpisodes/{id}` | projectId(불변), basics{title,series,episodeNo,topic,purpose,audience,brandId,industry,accidentType,style,format,panelCount,tone,basedOnRealAccident}, sources{text(익명화본만), findings, confirmedBy/At, analysis}, characterIds[], backgroundIds[], story, storyVerified, editor{layers[],height,background}, reviewChecked, step, ownerId | N:1 projects (프로젝트 생성 시 함께 생성) | 클라이언트(Rules: 프로젝트 소유자·관리자) + 서버(분석 결과) |
+| ✅ `webtoonPanels/{id}` | episodeId, projectId, order, scene, action, camera, dialogue[{speaker,text}], caption, characterIds[], backgroundId, prompt, promptEdited, images[{id, path, url, prompt, model, mode(generate/edit/upload), costUsd, createdAt}], currentImageId | N:1 episodes | 클라이언트(텍스트) + 서버(AI 이미지 추가) |
+| ✅ `characters/{id}` | name, type, role, personality, speech, appearance(고정 외형), outfit, ppe, images{front,side,back,full,expression}(StoredFile), referencePrompt, isOfficial(관리자만), usageCount | | 클라이언트(Rules) + 서버(AI 참조 이미지) |
+| ✅ `backgrounds/{id}`, `imageAssets/{id}` | name, category, description, tags[], favorite, source, license, file, usageCount | | 클라이언트(Rules: 소유자·관리자, 사용횟수 +1만 누구나) |
 | ⏳ `designTemplates/{id}` | kind, spec(size/dpi), layers, thumbnail | | 3단계 |
-| ⏳ `prompts/{id}` | kind, body, version, history[], favorite, usageCount | | 2단계 |
+| ✅ `prompts/{id}` | title, kind, body, note, tags[], version, history[{version, body, note, at, by}](최근 50개), favorite, usageCount | | 클라이언트(Rules) |
 | ⏳ `accidentCases/{id}` | title, occurredAt, place, industry, accidentType, workType, summary, causes{direct,indirect,root,human,material,management}, hazards[], result, prevention[], laws[], files[], source, anonymized, fieldStatus{field: confirmed|unconfirmed}, linkedContents[] | ← contents.sourceRef | 4단계 |
 | ⏳ `legalReferences/{id}` | lawName, article, text, effectiveDate, sourceOrg, sourceUrl, publishedAt, collectedAt, verifiedAt, verificationStatus | | 4단계 |
 | ⏳ `safetyRules/{id}`, `industryHazards/{id}` | industry, work, hazard, likelihood(1~5), severity(1~4), controls[] | | 4단계 |
@@ -160,14 +160,18 @@
 ### 3.3 인덱스
 `firestore.indexes.json` 참조 — `projects(orgId, updatedAt desc)`, `projectVersions(orgId, projectId, versionNo desc)`,
 `aiUsageLogs(orgId, month, createdAt desc)`, `auditLogs(orgId, createdAt desc)`. 배포: `firebase deploy --only firestore:indexes`.
+2단계 컬렉션은 등호 조건(`orgId`, `episodeId`)만 사용하고 정렬은 클라이언트에서 하므로 추가 복합 인덱스가 필요 없다.
 
 ### 3.4 Storage 경로
 ```
 orgs/{orgId}/settings/{file}                  서비스 로고 (최고관리자)
 orgs/{orgId}/brands/{brandId}/{file}          브랜드 로고 (관리자)
-orgs/{orgId}/projects/{projectId}/**          프로젝트 자료·생성 이미지 (제작자 이상)
+orgs/{orgId}/projects/{projectId}/**          프로젝트 자료·생성 이미지 (프로젝트 소유자 또는 관리자)
+  └ webtoon/{episodeId}/{panelId}/{ts}_{generate|edit|upload}.png   컷 이미지 버전(서버 생성분 포함)
 orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라이브러리
+  └ characters/{characterId}/{view}_{ts}.png  캐릭터 참조 이미지(업로드·AI 생성)
 ```
+편집기·출력은 캔버스 CORS 오염을 피하려고 `/api/storage/file?path=`(조직 경로 검증) 프록시로 이미지를 읽는다.
 허용: 이미지(png/jpeg/webp/svg) < 10MB, 문서(pdf/docx/pptx/txt) < 30MB. 그 외 경로는 모두 차단.
 
 ---
@@ -214,12 +218,15 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | GET | `/api/ai/status` | 로그인 | Key 설정 여부, 적용 모델, 이번 달 예상 비용·한도 | ✅1 |
 | POST | `/api/ai/test` | settings.manage | `{confirm:true}` 필수. 연결 테스트(유료 1회) | ✅1 |
 | GET | `/api/health` | 공개 | 설정 여부만(값 미노출) | ✅1 |
-| POST | `/api/ai/estimate` | ai.generate | 생성 전 예상 비용·수량 계산(과금 없음) | 2 |
-| POST | `/api/webtoon/story` | ai.generate | 스토리·컷 구성 생성 / 수정 지시 | 2 |
-| POST | `/api/webtoon/panels/images` | ai.generate | 컷 이미지 생성(전체/선택/단일), `confirm` + 예상 비용 확인 필수 | 2 |
-| POST | `/api/webtoon/panels/{id}/edit` | ai.generate | 마스크 기반 부분 수정 → 새 버전 | 2 |
-| POST | `/api/ingest/analyze` | ai.generate | 업로드 자료 분석·익명화 미리보기 | 2 |
-| POST | `/api/export/{pdf|zip}` | project.read | 출력 파일 생성 | 2 |
+| POST | `/api/ai/estimate` | ai.generate | 생성 전 예상 비용·월 한도 초과 여부 계산(과금 없음) | ✅2 |
+| GET | `/api/storage/file?path=` | project.read | 같은 조직 Storage 파일 프록시(편집기·출력 캔버스용, nosniff) | ✅2 |
+| POST | `/api/webtoon/{episodeId}/analyze` | ai.generate + 편집 권한 | `{text, consent:true}` 익명화된 자료 분석. 고위험 개인정보 잔존 시 422 `PII_DETECTED` | ✅2 |
+| POST | `/api/webtoon/{episodeId}/story` | ai.generate + 편집 권한 | `{mode:create|revise, instruction, confirm:true}` 스토리·컷 구성 **제안** 반환(자동 저장 안 함) | ✅2 |
+| POST | `/api/webtoon/panels/{panelId}/image` | ai.generate + 편집 권한 | `{mode:generate|edit, quality, useReferences, referencePanelId, mask, confirmedEstimateUsd}` 컷 이미지 생성 또는 마스크 부분 수정(선택 영역 외부 원본 합성) → 새 버전 | ✅2 |
+| POST | `/api/characters/{id}/image` | ai.generate + 편집 권한 | `{view, style, quality, confirmedEstimateUsd}` 캐릭터 참조 이미지 생성(정면 이미지 참조) | ✅2 |
+
+AI 호출 공통 순서: 모델 확인 → 예상 비용 계산 → 사용자가 확인한 금액과 비교(불일치 409 `COST_CONFIRMATION_REQUIRED`) → 월 한도(402) → 중복 실행 방지(`aiJobs`) → 호출 → 저장 → 사용량 기록.
+출력(PNG/JPG/PDF/ZIP/JSON)은 서버 비용 없이 브라우저에서 생성한다.
 | POST | `/api/planner/*`, `/api/review/*` | ai.generate / project.review | 기획·AI 검토 | 4 |
 | POST | `/api/education/*`, `/api/export/{pptx|docx|epub}` | ai.generate | 교육자료·문서 생성 | 5 |
 | POST | `/api/cron/*` | Cron 시크릿 | 예약 작업 처리 | 6 |
@@ -300,7 +307,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 프로젝트 초기화, 로그인, Firebase 연결, 대시보드, 사이드바, 프로젝트 관리(콘텐츠 제작 이력), 환경설정, 브랜드 관리,
 권한·보안 규칙, **AI 사용량 기록·월 한도·중복 방지 기반**, PWA 설치 지원.
 
-### 2단계: 핵심 웹툰 제작 — 다음 단계
+### 2단계: 핵심 웹툰 제작 — ✅ 완료 (2026-12-13)
 1. 캐릭터 라이브러리(설정·참조 이미지 업로드, 공식 캐릭터) · 배경/이미지 라이브러리 기본
 2. 웹툰 프로젝트 마법사 STEP 1~3 (기본정보, 자료 업로드·분석·익명화, 캐릭터 선택)
 3. STEP 4 AI 스토리 생성·수정 지시 (`generateText` 재사용, JSON 스키마 출력)
@@ -372,8 +379,31 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | PWA(매니페스트·아이콘·서비스워커·오프라인 페이지) | ✅ | 빌드 확인 | 서비스워커는 프로덕션 빌드에서만 등록 |
 | 미구현 메뉴 단계 안내 페이지 | ✅ | 🧪 E2E | 목업 대신 구현 예정 기능 표시 |
 
-### 2~6단계 (미구현)
-요청서의 3~27항 중 1단계 범위를 제외한 모든 기능은 ⏳. 사이드바에 단계 표시(예: "2단계")가 붙어 있다.
+### 2단계 (완료)
+| 기능 | 상태 | 테스트 | 비고 |
+|---|:-:|:-:|---|
+| 캐릭터 라이브러리: 설정(이름·유형·역할·성격·말투·고정 외형·복장·보호구), 정면/측면/후면/전신/표정 참조 이미지 업로드 | ✅ | 🧪 E2E·Rules | 공식 캐릭터 지정은 관리자만(Rules) |
+| 캐릭터 참조 이미지 AI 생성(정면 이미지 참조, 비용 확인) | ✅ | 🧪 E2E(모의 API) | 실제 모델의 일관성은 미검증 |
+| 배경 라이브러리 / 이미지 라이브러리(업로드·분류·태그·출처·라이선스·즐겨찾기·사용횟수) | ✅ / 🟡 | 🧪 E2E·Rules | 이미지 라이브러리는 기본 관리만(AI 생성·검색 고도화는 3단계) |
+| 프롬프트 라이브러리(유형·즐겨찾기·버전 이력·복원, 콘티에서 불러오기) | ✅ | 🧪 E2E | |
+| STEP 1 기본정보(제목·시리즈·회차·주제·대상·브랜드·업종·재해유형·그림체·컷 규격·컷 수·실제 사례 여부) | ✅ | 🧪 E2E | 웹툰 생성 시 제작 이력(projects)에도 등록 |
+| STEP 2 자료 업로드(txt/pdf/docx/pptx 텍스트 추출) → 자동 익명화(이름·연락처·주민번호·이메일·사업자번호·차량번호·주소·나이) → 사용자 검토·동의 → AI 분석 | ✅ | 🧪 단위 5 + E2E | 원문은 저장·전송하지 않음. 서버에서 고위험 정보 재검사(422). 스캔 이미지 OCR은 미지원 |
+| STEP 3 등장 캐릭터·배경 선택 | ✅ | 🧪 E2E | |
+| STEP 4 AI 스토리 생성·수정 지시(제안 → 사용자가 적용), 미검증 경고 확인 | ✅ | 🧪 E2E(모의 API) | AI 결과는 자동 저장하지 않음 |
+| STEP 5 콘티: 컷 추가·삭제·드래그 정렬, 장면·동작·대사·카메라·배경, 컷별 프롬프트 자동 구성(캐릭터 고정 외형·배경·그림체·이미지 정책), 자동 저장 | ✅ | 🧪 단위 3 + E2E | 드래그 정렬은 수동 확인 |
+| STEP 6 이미지 생성: 예상 비용 확인 → 단일/선택/미생성 전체, 참조 이미지(캐릭터·배경·이전 컷), 버전 목록·복원·비교, 직접 업로드 | ✅ | 🧪 E2E(모의 API) | 일괄 생성은 컷별 순차 요청 + 진행률 |
+| STEP 6 마스크 부분 수정 + 선택 영역 외부 원본 픽셀 합성 보존 | ✅ | 🧪 E2E(픽셀 검증) | 마스크 지원 여부는 이미지 모델에 따라 다름 |
+| STEP 7 편집기(Konva): 자동 배치, 컷·말풍선(둥근/외침/생각/네모, 꼬리 이동)·텍스트(Noto Sans KR)·로고(브랜드 원본)·이미지·도형 레이어, 순서·숨김·잠금, 실행취소/다시실행, 자동 저장, 단축키 | ✅ | 🧪 단위 3 + E2E | 동시 편집 시 마지막 저장 우선 |
+| STEP 8 출력: PNG/JPG(배율 1~3), PDF(A4 분할), 페이지 ZIP, 컷별 이미지 ZIP, 프로젝트 JSON, DPI 표시·300DPI 미달 경고, 실제 사례 재구성·AI 생성 안내문 | ✅ | 🧪 E2E(파일 검증) | 검토 확인 체크 전 다운로드 차단 |
+| 비용 확인 대화상자(예상 비용·이번 달 사용액·한도 초과 시 실행 차단) | ✅ | 🧪 E2E(409·402) | |
+
+### 3~6단계 (미구현)
+요청서 항목 중 1·2단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시(예: "3단계")가 붙어 있다.
+
+### 2단계 미검증·제약 사항
+- 실제 OpenAI 호출(텍스트·이미지 품질, 캐릭터 일관성, 마스크 편집 지원)은 API Key가 없어 **모의 서버(e2e/mock-openai.mjs)로만 검증**했다. 운영 전 환경설정 → 연결 테스트와 실제 컷 1장 생성으로 확인 필요.
+- 생성 해상도(최대 1536px)로는 A4 300DPI 인쇄에 미달할 수 있어 출력 화면에서 경고한다(업스케일 미제공).
+- 이미지 라이브러리의 AI 생성·태그 검색 고도화, 캐릭터 포즈 세트는 3단계에서 확장.
 
 ---
 
@@ -382,14 +412,14 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 종류 | 명령 | 내용 | 1단계 결과 |
 |---|---|---|---|
 | 정적 검사 | `npm run lint`, `npm run typecheck` | ESLint(react-hooks 포함), TypeScript | 통과 |
-| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마 | 16개 통과 |
-| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` | 23개 통과 |
-| E2E | `npm run test:e2e` | 에뮬레이터 + Next dev + Chromium 실제 사용자 흐름(가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크) | 23개 시나리오 통과 |
+| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치 | 27개 통과 |
+| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권) | 26개 통과 |
+| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 | 1단계 23개 + 2단계 21개 통과 |
 | 빌드 | `npm run build` | 프로덕션 빌드(프리렌더 검증) | 통과 |
 | 수동 | 실제 Firebase/OpenAI 프로젝트 | Google 로그인, 실제 AI 연결 테스트, Vercel 배포 | 사용자 환경 설정 후 수행 필요 |
 
 단계별 추가 계획:
-- 2단계: 이미지 생성은 OpenAI 호출 모킹(단위) + 실제 키 수동 테스트, 편집기 레이어·실행취소 E2E, 출력 파일 검증(PDF 페이지 수·DPI).
+- 2단계(수행): OpenAI 모의 서버 기반 E2E, 편집기 레이어·실행취소 E2E, 출력 파일 검증(PNG 크기·PDF 페이지 수·ZIP·JSON). 실제 키 수동 테스트는 운영 환경에서 필요.
 - 3·5단계: PPTX/DOCX/EPUB 산출물 파싱 검증.
 - 6단계: 작업 큐 중복 실행·재시도·취소 테스트, Cron 엔드포인트 인증 테스트.
 
@@ -401,3 +431,12 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 회원가입 시 입력한 이름이 프로필에 반영되지 않음 | 프로필 부트스트랩이 이름 설정보다 먼저 실행 | 이름 설정 후 토큰 갱신·프로필 재동기화, 서버에서 기본 이름이면 갱신 |
 | 버전 저장 중 진행 표시 없음 | 서버 확인 전까지 대화상자 유지 | 저장 버튼에 진행 표시·중복 클릭 방지 |
 | 인증 API가 빌드 시 프리렌더 시도 | Cache Components의 GET 핸들러 프리렌더 | 공통 핸들러에서 `connection()` 호출 |
+
+### 2단계 테스트 중 발견·수정한 결함
+| 결함 | 원인 | 조치 |
+|---|---|---|
+| 이미지 API가 사용량(usage)을 반환하지 않으면 생성 이미지는 저장됐는데 502 오류 표시 | 사용량 기록에 `undefined` 필드가 포함되어 Firestore 쓰기 실패 | 사용량 기록 시 `undefined` 필드 제거 |
+| 스토리 생성 시 비용 확인 창이 비용을 표시하지 못함 | 예상 입력 글자 수가 소수(정수 검증 실패) | 정수로 반올림 |
+| 출력 화면 검토 확인 체크박스가 즉시 체크되지 않음 | Firestore 저장 후에만 상태 반영 | 낙관적 상태 반영 후 저장, 실패 시 되돌림 |
+| 익명화: "반장이"처럼 직함 뒤 조사가 붙은 이름 미탐지, "업체 근로자" 오탐 | 정규식 경계 조건 | 조사 1자 허용, 비이름 단어 목록 확장(단위 테스트 추가) |
+| 편집기 실행취소 버튼 상태가 렌더링 중 ref를 읽음 | React 규칙 위반(lint) | 이력 상태를 별도 state로 동기화 |

@@ -23,9 +23,26 @@ export function openai(): OpenAI {
     );
   }
   if (!client) {
-    client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, organization: process.env.OPENAI_ORG_ID || undefined });
+    client = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+      organization: process.env.OPENAI_ORG_ID || undefined,
+      // 선택: 사내 프록시 또는 테스트용 모의 서버. 비워 두면 OpenAI 공식 엔드포인트 사용
+      baseURL: process.env.OPENAI_BASE_URL || undefined,
+    });
   }
   return client;
+}
+
+export function openAiErrorHint(status: number | undefined) {
+  return status === 401
+    ? "OPENAI_API_KEY가 올바른지 확인하세요."
+    : status === 404
+      ? "설정된 모델명이 존재하는지 OpenAI 문서에서 확인하세요."
+      : status === 400
+        ? "모델이 이 요청 형식(크기·품질·참조 이미지·마스크 등)을 지원하는지 OpenAI 문서에서 확인하세요."
+        : status === 429
+          ? "요청 한도 또는 크레딧을 확인하세요."
+          : "잠시 후 다시 시도하세요.";
 }
 
 export interface TextGenerationResult {
@@ -51,6 +68,8 @@ export async function generateText(
     maxOutputTokens: number;
     projectId?: string | null;
     force?: boolean;
+    /** 구조화 출력(JSON Schema, strict). 지정 시 text는 JSON 문자열 */
+    jsonSchema?: { name: string; schema: Record<string, unknown> };
   },
 ): Promise<TextGenerationResult> {
   const settings = await getSettings(session.orgId);
@@ -68,7 +87,7 @@ export async function generateText(
     orgId: session.orgId,
     uid: session.uid,
     kind: `text:${opts.feature}`,
-    payload: { model: textModel, instructions: opts.instructions, input: opts.input, max: opts.maxOutputTokens },
+    payload: { model: textModel, instructions: opts.instructions, input: opts.input, max: opts.maxOutputTokens, schema: opts.jsonSchema?.name ?? null },
     projectId: opts.projectId,
     force: opts.force,
   });
@@ -82,6 +101,9 @@ export async function generateText(
       instructions: opts.instructions,
       input: opts.input,
       max_output_tokens: opts.maxOutputTokens,
+      ...(opts.jsonSchema
+        ? { text: { format: { type: "json_schema" as const, name: opts.jsonSchema.name, schema: opts.jsonSchema.schema, strict: true } } }
+        : {}),
     });
     const inputTokens = res.usage?.input_tokens ?? estInput;
     const outputTokens = res.usage?.output_tokens ?? 0;
@@ -101,6 +123,15 @@ export async function generateText(
       jobId: job.id,
       success: true,
     });
+    // 토큰은 이미 소비되었으므로 사용량을 기록한 뒤 오류 처리
+    if (res.status === "incomplete") {
+      throw new ApiError(
+        502,
+        "OPENAI_INCOMPLETE",
+        `AI 응답이 중간에 끊겼습니다(${res.incomplete_details?.reason ?? "unknown"}).`,
+        "컷 수를 줄이거나 다시 시도하세요. 최대 출력 토큰 한도에 도달했을 수 있습니다.",
+      );
+    }
     const result: TextGenerationResult = {
       text: res.output_text ?? "",
       model: res.model ?? textModel,
@@ -134,13 +165,7 @@ export async function generateText(
       502,
       "OPENAI_ERROR",
       `OpenAI API 호출에 실패했습니다: ${message}`,
-      status === 401
-        ? "OPENAI_API_KEY가 올바른지 확인하세요."
-        : status === 404
-          ? "설정된 모델명이 존재하는지 OpenAI 문서에서 확인하세요."
-          : status === 429
-            ? "요청 한도 또는 크레딧을 확인하세요."
-            : "잠시 후 다시 시도하세요.",
+      openAiErrorHint(status),
     );
   }
 }

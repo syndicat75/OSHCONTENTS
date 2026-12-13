@@ -108,6 +108,14 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
    `.env.example`의 값은 예시이므로 OpenAI 공식 문서에서 현재 지원 모델과 기능(예: 이미지 마스크 편집 지원 여부)을 확인하세요.
 4. **환경설정 → AI 비용 기준**에서 공식 요금표를 확인해 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
 5. **환경설정 → AI 모델 → 연결 테스트**로 실제 호출을 확인합니다(유료 1회, 확인 후 실행).
+6. (선택) `OPENAI_BASE_URL`: 사내 프록시 등 호환 엔드포인트를 쓸 때만 지정합니다.
+
+### 웹툰 제작(2단계) 사용 시 참고
+- 모든 AI 호출(자료 분석·스토리·컷 이미지·부분 수정·캐릭터 이미지)은 실행 전 **예상 비용 확인 창**이 뜨며, 확인한 금액과 서버 계산이 다르거나 월 한도를 넘으면 서버에서 차단합니다.
+- 자료(사고경위서 등)는 브라우저에서 먼저 익명화되고, 사용자가 검토·동의한 익명화본만 서버·OpenAI로 전송됩니다. 원문은 저장하지 않습니다. 스캔 이미지(OCR)는 지원하지 않습니다.
+- 이미지 모델은 참조 이미지 입력(편집 API)과 **마스크 편집**을 지원해야 캐릭터 참조·부분 수정이 동작합니다. 사용하는 모델의 공식 문서에서 지원 여부를 확인하세요. 부분 수정 결과는 서버에서 선택 영역만 원본에 합성해 영역 밖 픽셀을 보존합니다.
+- 생성 이미지에는 글자를 넣지 않도록 지시하고, 말풍선·텍스트·로고는 편집기에서 레이어로 넣습니다. 회사 로고는 브랜드 관리에 등록한 원본 이미지를 그대로 사용합니다.
+- 생성 해상도로는 A4 300DPI 인쇄에 부족할 수 있어 출력 화면에 DPI와 경고를 표시합니다.
 
 ## Vercel 배포
 
@@ -134,7 +142,7 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 | `npm run test:unit` | 단위 테스트 |
 | `npm run test:rules` | Firestore·Storage 보안 규칙 테스트(에뮬레이터 자동 실행, Java 필요) |
 | `npm test` | 단위 + 규칙 테스트 |
-| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
+| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1·2단계. 2단계는 OpenAI 모의 서버 사용·과금 없음. `E2E_ONLY=stage2`로 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
 
 ---
 
