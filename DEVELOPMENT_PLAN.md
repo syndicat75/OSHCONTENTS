@@ -1,6 +1,6 @@
 # SAFETY CONTENT STUDIO — 개발 계획서 (DEVELOPMENT_PLAN)
 
-> AI 안전보건 콘텐츠 통합 제작소 · 최종 갱신: 2026-12-13 · 현재 단계: **5단계 완료**
+> AI 안전보건 콘텐츠 통합 제작소 · 최종 갱신: 2026-12-14 · 현재 단계: **6단계 완료**(요청서 1~6단계 전체 구현)
 >
 > 이 문서는 전체 시스템 설계, 단계별 개발 계획, 구현 현황(완료/미완료/테스트 여부)을 관리한다.
 > 기능을 추가하거나 변경할 때마다 [§12 구현 현황](#12-구현-현황-기능별-완료미완료테스트)을 갱신한다.
@@ -92,7 +92,9 @@
 │   │   │   ├── planner/            # (4단계) AI 콘텐츠 기획실(목록·[id] 계획서)
 │   │   │   ├── reviews/            # (4단계) AI 검토 기록(목록·[id] 결과)
 │   │   │   ├── education/ tbm/ quiz/ ebook/   # (5단계) 목록 + [id] 스튜디오
-│   │   │   └── [module]/           # 미구현 메뉴 안내 (단계 표시)
+│   │   │   ├── calendar/           # (6단계) 콘텐츠 캘린더(월·주·목록)·예약 작업·정기 주제 추천 탭
+│   │   │   ├── notifications/      # (6단계) 알림 센터·Web Push 설정
+│   │   │   └── analytics/          # (6단계) 통계·분석(CSV) — 모든 메뉴 구현으로 '개발 예정' 안내 라우트([module]) 제거
 │   │   └── api/                    # Route Handlers (서버)
 │   │       ├── me/                 # 로그인 부트스트랩·프로필
 │   │       ├── admin/users/        # 사용자·역할 관리
@@ -100,6 +102,8 @@
 │   │       ├── ai/status|test/     # AI 상태·연결 테스트
 │   │       ├── accidents/ laws/ intel/ planner/ reviews/   # (4단계) 추출·법령 API·수집·기획·검토
 │   │       ├── contents/[id]/generate/   # (5단계) 교육자료·TBM·퀴즈·전자책 머리말 AI 생성(제안)
+│   │       ├── schedules/ jobs/ cron/tick/ ops/   # (6단계) 예약 작업·작업 큐·크론·수동 처리·상태
+│   │       ├── push/ projects/[id]/workflow/ usage/openai-costs/   # (6단계) Web Push, 검토·승인, 실제 비용
 │   │       └── health/             # 설정 점검
 │   ├── components/
 │   │   ├── ui/                     # shadcn/ui 스타일 기본 컴포넌트
@@ -112,7 +116,9 @@
 │   │   ├── knowledge/              # (4단계) 출처·검증 표시, 개인정보 확인, 전후 비교 공용 컴포넌트
 │   │   ├── accidents/ laws/ intel/ planner/ review/   # (4단계) 화면
 │   │   ├── education/              # (5단계) 교육자료·TBM·퀴즈 스튜디오, 기본정보 폼(참고자료 익명화), 교육자료 편집기
-│   │   └── ebook/                  # (5단계) 전자책 스튜디오, 수록 콘텐츠 불러오기·렌더링·PDF/EPUB 저장(build.ts)
+│   │   ├── ebook/                  # (5단계) 전자책 스튜디오, 수록 콘텐츠 불러오기·렌더링·PDF/EPUB 저장(build.ts)
+│   │   ├── calendar/ notifications/ analytics/   # (6단계) 캘린더·반복 편집·예약 작업·작업 이력, 알림 벨·센터, 통계
+│   │   └── review/ (workflow-panel, review-center) # (6단계) 검토·승인 워크플로·검토 센터
 │   ├── lib/                        # 클라이언트·공용 모듈
 │   │   ├── auth/                   # roles.ts(권한 매트릭스), auth-provider.tsx
 │   │   ├── config/                 # nav.ts(메뉴), defaults.ts(기본 설정·업로드 정책)
@@ -125,6 +131,8 @@
 │   │   ├── export/                 # (5단계) PPTX(pptxgenjs, 편집 가능한 글상자·표·노트), DOCX(docx), 교육 문서 블록
 │   │   ├── ebook/                  # (5단계) 쪽 배치(paginate.ts: 표지·머리말·자동 목차·쪽 번호·판권), EPUB 3(epub.ts)
 │   │   ├── ai/                     # 비용 계산·멱등키 (순수 함수)
+│   │   ├── calendar/               # (6단계) 반복 규칙(KST)·입력 스키마·표시 항목 구성
+│   │   ├── ops/                    # (6단계) 작업 상태 전이·재시도, 알림 시점, 워크플로 전이, 예상 비용, 통계·CSV, Costs API 해석
 │   │   ├── firebase/               # 클라이언트 SDK 초기화
 │   │   └── validation/             # zod 스키마·업로드 검증
 │   └── server/                     # 서버 전용 (server-only)
@@ -132,12 +140,16 @@
 │       ├── law-api.ts, safe-fetch.ts, intel.ts   # (4단계) 국가법령정보센터 Open API, SSRF 방지 수집, RSS 해석·중복 제거
 │       ├── knowledge.ts, planner.ts, review.ts  # (4단계) 조직 문서 조회, 기획 문맥, 검토 대상·규칙 점검
 │       ├── education.ts            # (5단계) DB 근거(재해사례·법령·수칙·위험요인) 정리, AI 법령·사례 대조
+│       ├── ops/                    # (6단계) queue.ts(작업 큐·임대·재시도·취소), tick.ts(크론), handlers.ts(작업 종류별 실행),
+│       │                           #         schedules.ts, notify.ts, push.ts(VAPID), session.ts(실행 시 권한 재확인)
+│       ├── content-copy.ts, content-generate.ts   # (6단계) 문구·교육 생성 공용 함수(API·예약 작업 공용)
 │       └── ai/                     # openai.ts, guard.ts(한도·중복), usage.ts(기록)
 ├── tests/unit/                     # 단위 테스트 (vitest)
 ├── tests/rules/                    # Security Rules 테스트 (에뮬레이터)
 ├── e2e/                            # E2E 시나리오 (Playwright + 에뮬레이터)
 ├── firestore.rules / storage.rules / firestore.indexes.json / firebase.json
-└── public/ (sw.js, offline.html, icons/)
+├── vercel.json                     # (6단계) Vercel Cron(매일 00:00 UTC = 09:00 KST)
+└── public/ (sw.js: 캐시·푸시 수신·알림 클릭, offline.html, icons/)
 ```
 
 **모듈 확장 규칙**: 새 제작소(예: 웹툰)는 `src/app/(app)/webtoon/`(화면), `src/lib/data/webtoon.ts`(데이터),
@@ -189,13 +201,18 @@
 | ✅ `contentPlans/{id}` | status(draft/planned/started), criteria[], userTopic, industry, accidentType, recommendation{title, topic, reason, contentType, basedOn[{kind, id, title}]}, plan{14개 항목}, planMeta, duplicates[{kind, id, title, score, reasons[]}], duplicateCheckedAt, duplicateDecision{value, targetId, targetTitle, note}, topicId | → topics(planRef) | 클라이언트(Rules: 소유자·관리자) |
 | ✅ `reviewRecords/{id}` | projectId, target{kind, id, title}, overall, summary, items[17]{key, verdict, findings[], suggestion, checks[]}, imagesReviewed, model, costUsd, disclaimer, decisions{항목: {value, note, by, at}} | → projects | 서버만 생성(위·변조 방지), 클라이언트는 decisions만 |
 | ✅ (교육자료·TBM·퀴즈·전자책) | 별도 컬렉션 대신 `contents`(kind=education/tbm/quiz/ebook)로 구현. 산출 파일(PPTX·DOCX·PDF·EPUB)은 브라우저에서 만들고 서버에 저장하지 않음 | → projects | 5단계 |
-| ⏳ `calendarEvents/{id}` | type, date, rrule, reminders[], projectId | | 6단계 |
-| ⏳ `approvalRecords/{id}` | targetId, reviewer, decision | | 6단계 |
-| ⏳ `notifications/{id}` | uid, type, title, read | | 6단계 |
+| ✅ `calendarEvents/{id}` | title, type(기획·제작·검토·게시·정기교육·캠페인·법령 시행·계절·기타), date(KST YYYY-MM-DD), time(비우면 종일), recurrence{freq none/daily/weekly/monthly/yearly, interval, byWeekday[], monthlyMode date/nthWeekday, nth(1~5, -1=마지막), until}, exdates[](≤200), reminders[분 전](≤5), hasReminders, note, projectId, deleted | → projects | 클라이언트(Rules: 제작자 이상 생성, 소유자·관리자 수정) |
+| ✅ `schedules/{id}` | name, kind(intel.collect/laws.check/planner.recommend/content.draft), params, startDate, time, recurrence, enabled, nextRunAt, paid, consent{by, at, estimateUsd}, costCapUsd, estimateUsd, lastRun | → jobs | 서버만(권한·비용 동의 검증) |
+| ✅ `jobs/{scheduleId_YYYYMMDDHHmm}` | scheduleId, kind, params, slot, trigger(schedule/manual), status(queued/running/retrying/succeeded/failed/canceled), attempts/maxAttempts(3), runAfter, lockedUntil(임대 5분), cancelRequested, log[], result{summary, links[], costUsd}, error{code, message, hint} | 문서 ID = 예약 + 실행 시각(중복 생성 방지) | 서버만 |
+| ✅ `notifications/{id}` | uid, orgId, kind(reminder/job/approval/law/budget/system), title, body, href, read, readAt, push{sent, failed} | 알림 ID 고정(중복 발송 방지) | 서버 생성, 본인은 read·readAt만 |
+| ✅ `pushSubscriptions/{sha256(endpoint)}` | uid, endpoint, keys, device, failures | | 서버만(클라이언트 읽기·쓰기 금지) |
+| ✅ `approvalRecords/{id}` | projectId, projectName, action(start/requestReview/requestRevision/approve/complete/publish/archive/reopen), from, to, note, userName, role | → projects | 서버만(위·변조 방지) |
+| ✅ `systemStatus/cron` | lastTickAt, lastRunAt, lastSource, lastCronAt, lastResult | | 서버만(관리자 읽기) |
+| ✅ `contents.pendingProposal` | {source:"schedule", jobId, scheduleName, api, data, model, createdAt} — 예약 작업이 만든 AI 초안(사용자가 불러와 [적용]해야 반영) | | 서버 저장, 클라이언트는 삭제만 |
 
 ### 3.3 인덱스
 `firestore.indexes.json` 참조 — `projects(orgId, updatedAt desc)`, `projectVersions(orgId, projectId, versionNo desc)`,
-`aiUsageLogs(orgId, month, createdAt desc)`, `auditLogs(orgId, createdAt desc)`. 배포: `firebase deploy --only firestore:indexes`.
+`aiUsageLogs(orgId, month, createdAt desc)`, `auditLogs(orgId, createdAt desc)`, (6단계) `jobs(orgId, createdAt desc)`, `jobs(status, runAfter)`, `jobs(status, lockedUntil)`, `schedules(enabled, nextRunAt)`, `notifications(uid, createdAt desc)`, `approvalRecords(orgId[, projectId], createdAt desc)`. 배포: `firebase deploy --only firestore:indexes`.
 **원소스 연결 규칙**: 결과물의 원본 참조는 `projects.sourceRef`에만 둔다. `sourceRef.version < topics.version`이면 '변경 확인 필요'를 표시하고, 사용자가 [변경 확인 완료]를 누르면 `sourceRef.version`만 갱신한다(결과물 내용은 자동 변경하지 않음).
 
 2~4단계 컬렉션은 등호 조건(`orgId`, `episodeId`, `projectId`, `sourceRef.id`)만 사용하고 정렬은 클라이언트에서 하므로 추가 복합 인덱스가 필요 없다.
@@ -233,6 +250,8 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 | (4단계) 재해사례·법령·수칙·위험요인·수집 자료 등록·수정(knowledge.edit) | ✅ | ✅ | 본인 것 | | |
 | (4단계) 출처 검증 상태 '검증 완료' 지정(knowledge.verify) | ✅ | ✅ | | ✅ | |
 | (4단계) AI 콘텐츠 검토 실행·처리 상태 기록(review.run) | ✅ | ✅ | ✅ | ✅ | |
+| (6단계) 예약 작업 등록·실행·작업 취소(schedule.create, 본인 것) | ✅ | ✅ | ✅ | | |
+| (6단계) 모든 예약·작업 관리, [지금 처리](ops.manage) | ✅ | ✅ | | | |
 | 설정·사용자 권한·비용 한도 | ✅ | | | | |
 | 감사 로그 열람 | ✅ | | | | |
 
@@ -286,7 +305,18 @@ orgs/{orgId}/assets/**                        캐릭터·배경·이미지 라�
 AI 호출 공통 순서: 모델 확인 → 예상 비용 계산 → 사용자가 확인한 금액과 비교(불일치 409 `COST_CONFIRMATION_REQUIRED`) → 월 한도(402) → 중복 실행 방지(`aiJobs`) → 호출 → 저장 → 사용량 기록.
 출력(PNG/JPG/PDF/ZIP/JSON)은 서버 비용 없이 브라우저에서 생성한다.
 | — | (PPTX·DOCX·PDF·EPUB) | — | 서버 API 없이 브라우저에서 생성(pptxgenjs·docx·jsPDF·JSZip). 서버 비용·파일 보관 없음 | ✅5 |
-| POST | `/api/cron/*` | Cron 시크릿 | 예약 작업 처리 | 6 |
+| GET | `/api/cron/tick` | `Authorization: Bearer CRON_SECRET`(16자 이상, 상수 시간 비교) | Vercel Cron 진입점: 예약 도래분 작업 생성 → 작업 실행(50초 예산) → 일정 알림 → 월 비용 경고 | ✅6 |
+| POST | `/api/ops/tick` | ops.manage | `{parts?}` 크론을 기다리지 않고 지금 처리(Hobby 요금제·크론 미설정 대비), 감사 로그 | ✅6 |
+| GET | `/api/ops/status` | schedule.create | 크론 설정 여부·마지막 실행·크론 주기 | ✅6 |
+| POST | `/api/schedules` | schedule.create | 예약 작업 등록(zod, 유료 작업은 `consentPaid` 필수 400 `CONSENT_REQUIRED`, 1회 비용 상한) | ✅6 |
+| PUT/PATCH/DELETE | `/api/schedules/{id}` | 소유자 또는 ops.manage | 수정 / 사용 켜기·끄기 / 삭제(대기 작업 취소) | ✅6 |
+| POST | `/api/schedules/{id}/run` | 소유자 또는 ops.manage | `{confirmPaid}` 지금 실행(대기·실행 중이면 409 `DUPLICATE_RUNNING`) | ✅6 |
+| POST | `/api/jobs/{id}/cancel`, `/retry` | 소유자 또는 ops.manage | 취소(대기 중 즉시, 실행 중은 단계 사이에서 중단) / 실패·취소 작업 다시 대기열 | ✅6 |
+| GET | `/api/push/config` | 공개 | VAPID 공개키·설정 여부(개인키 미노출) | ✅6 |
+| POST/DELETE | `/api/push/subscribe` | 로그인 | 이 기기 구독 저장(https 엔드포인트만, 20대까지) / 해제 | ✅6 |
+| POST | `/api/push/test` | 로그인 | 테스트 알림(앱 안 알림 + Web Push) | ✅6 |
+| POST | `/api/projects/{id}/workflow` | 동작별(아래 4장) | `{action, note, publishedUrl}` 상태 전이 검증(트랜잭션) → 승인 이력·알림·감사 로그. 수정 요청은 의견 필수 | ✅6 |
+| GET | `/api/usage/openai-costs` | usage.read | `OPENAI_ADMIN_KEY`가 있을 때만 OpenAI Costs API로 이번 달 실제 비용(조직 전체) 조회 | ✅6 |
 
 CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언트 SDK + Security Rules로 처리한다(서버 왕복 최소화, 실시간 반영).
 
@@ -320,7 +350,9 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | OpenAI API | 텍스트·이미지 생성 | AI 기능 사용 시 | 결제 수단 등록·사용 한도 설정 권장 |
 | 국가법령정보센터 Open API | 법령 검색·원문·개정 확인 | 선택(4단계) | open.law.go.kr에서 OPEN API 신청 → 발급 ID(OC)를 `LAW_API_OC`에. 신청 시 서버 도메인·IP 등록 필요. 미설정 시 직접 등록만 |
 | 공식기관 RSS(고용노동부·안전보건공단 등) | 보도자료·사례·지침 수집 | 선택(4단계) | 기관이 제공하는 RSS만 수집. 그 외는 URL 등록·수동 업로드 |
-| Web Push(VAPID) | 알림 | 6단계 | 브라우저·OS 지원 범위 확인 필요 |
+| Web Push(VAPID) | PC·모바일 알림 | 선택(6단계) | 별도 가입 없음(`npx web-push generate-vapid-keys`로 키 생성). Chrome·Edge·Firefox·Safari 16.4+(macOS), iOS/iPadOS 16.4+는 **홈 화면에 추가한 PWA에서만** |
+| Vercel Cron | 예약 작업·알림 정기 실행 | 선택(6단계) | Hobby: 하루 1회만(정확한 시각 보장 안 됨) / Pro: 분 단위 가능. 미사용 시 관리자 [지금 처리] |
+| OpenAI Costs API(관리자 키) | 실제 청구 기준 비용 조회 | 선택(6단계) | 조직 관리자만 발급 가능한 Admin key 필요 |
 
 ---
 
@@ -339,6 +371,11 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | `LAW_API_OC` | 서버 | (4단계) 국가법령정보센터 Open API 발급 ID. 비우면 법령 API 기능 대신 설정 안내 표시 |
 | `LAW_API_BASE_URL` | 서버 | (4단계) 기본 `https://www.law.go.kr/DRF`(테스트용 모의 서버 지정에만 변경) |
 | `INTEL_ALLOWED_HOSTS` | 서버 | (4단계) 자동 수집 허용 도메인(쉼표). 비우면 law.go.kr, moel.go.kr, kosha.or.kr, data.go.kr, korea.kr, mois.go.kr, safekorea.go.kr |
+| `CRON_SECRET` | **비밀** | (6단계) Vercel Cron 인증(16자 이상 임의 문자열). 없으면 `/api/cron/tick`은 503 안내 |
+| `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | 공개키·서버 | (6단계) Web Push. 공개키는 브라우저 구독에 필요해 `/api/push/config`로 제공 |
+| `VAPID_PRIVATE_KEY` | **비밀** | (6단계) Web Push 서명 |
+| `OPENAI_ADMIN_KEY` | **비밀** | (6단계, 선택) OpenAI 조직 Admin key — 실제 비용 조회 전용 |
+| `OPENAI_ADMIN_BASE_URL` | 서버 | (6단계) 기본 `https://api.openai.com/v1`(테스트용 모의 서버 지정에만 변경) |
 | `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` 등 | 개발 | 로컬 에뮬레이터 |
 
 ---
@@ -355,8 +392,11 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | OpenAI 텍스트 | 입력/출력 토큰 | 기획·스토리·교안 생성은 건당 수 센트 이하 예상 |
 | **OpenAI 이미지** | 장수 × 품질 × 해상도 (**주요 비용**) | 예: 웹툰 월 4편 × 8컷 × (최초 1 + 수정 2회) = 96장 → 기본 예시 단가 기준 보통 품질 약 $4, 높은 품질 약 $16~24 |
 | 법령·공공데이터 API | 대부분 무료(신청 필요) | - |
+| (6단계) Vercel Cron | Hobby 무료(하루 1회) / Pro 요금제는 분 단위·함수 실행 시간 과금 | 크론 1회 실행은 수 초~50초 |
+| (6단계) 예약 작업 AI 호출 | 예약한 유료 작업(주제 추천·AI 초안)만 실행 시 과금 | 1회 예상 비용을 등록 시 표시·동의, 1회 상한·월 한도 적용 |
+| (6단계) Web Push | 무료(브라우저 푸시 서비스) | - |
 
-비용 통제 수단: 월 한도·경고 비율·초과 시 차단(1단계 구현), 생성 전 예상 비용 확인(2단계), 품질·해상도 선택, 중복 실행 방지, 동일 요청 결과 재사용.
+비용 통제 수단: 월 한도·경고 비율·초과 시 차단(1단계 구현), 경고·한도 도달 알림(6단계), 예약 작업 1회 상한·동의(6단계), 생성 전 예상 비용 확인(2단계), 품질·해상도 선택, 중복 실행 방지, 동일 요청 결과 재사용.
 
 ---
 
@@ -408,9 +448,15 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 8. 전자책 제작소: 책 정보(제목·부제목·저자·발행기관·판형·머리글/바닥글·쪽 번호·로고·판권), 표지(템플릿·AI 이미지·편집기), 챕터 CRUD·순서 변경, 웹툰·포스터·카드뉴스·교육자료·TBM·퀴즈·재해사례 불러오기(이미지/텍스트/둘 다), 새 글 페이지, AI 머리말 초안, 참고문헌·출처(불러온 자료 출처 자동), 자동 목차·쪽 번호 → 미리보기 → PDF(판형 크기)·EPUB 3. 외부 서점 등록 없음
 9. 연계: 원소스 멀티유즈에서 교육자료·TBM·퀴즈·전자책 생성(주제 자동 입력), 대시보드 빠른 제작, 템플릿(교육 PPT 3·TBM 2·전자책 표지 2 + 사용자 저장), 프롬프트 라이브러리(교육·TBM·퀴즈 수정 지시) 불러오기
 
-### 6단계: 운영 자동화
-콘텐츠 캘린더(월/주/목록, 반복 일정), 정기 주제 추천, 예약 제작(작업 큐 + Cron, 재시도·중복 방지·취소·이력), Web Push 알림,
-검토·승인 관리, 통계·분석, 비용 관리 고도화(실제 사용량 API 연동 가능 여부 확인).
+### 6단계: 운영 자동화 — ✅ 완료 (2026-12-14)
+1. 콘텐츠 캘린더: 월·주·목록 보기, 일정 유형 9종(기획·제작·검토·게시·정기교육·안전 캠페인·법령 시행·계절·기타), 반복(매일·매주 요일·매월 날짜/n번째 요일·매년, 간격·종료일), 이 날짜만 제외, 알림(일정 시각·1시간·1일·3일·1주 전), 프리셋(매주 월요일 웹툰 기획·매월 첫째 주 정기교육자료), 프로젝트 마감·게시일, 법령 시행일(미검증 표시), 계절 이슈 자동 표시
+2. 정기 콘텐츠 주제 추천: 이번 달·다음 달 계절 이슈, 시행 예정 법령, 예약 추천 결과(기획실 초안) → 기획실로 이어서 작성, 매월 추천 예약
+3. 예약 제작: Firestore 작업 큐 + Vercel Cron(`/api/cron/tick`) + 관리자 [지금 처리]. 작업 종류 4종(공식기관 자료 수집, 법령 개정 확인(원문 자동 변경 없음), 주제 추천(유료), 콘텐츠 초안 생성(무료 / AI 초안 유료 → ‘적용 대기’)). 중복 방지(작업 ID = 예약+시각), 임대 잠금, 재시도(2·4·8분, 3회, 재시도 불가 오류는 즉시 실패), 취소, 실행 이력·로그, 실패 알림, 놓친 시각은 최근 1회만 실행, 실행 시 소유자 권한 재확인, 유료 작업은 비용 동의·1회 상한
+4. 알림: 앱 안 알림(벨·알림 센터, 읽음 처리), Web Push(VAPID, 지원 여부·권한 확인, iOS는 홈 화면 PWA 안내, 테스트 발송, 만료 구독 자동 삭제)
+5. 검토·승인 관리: 상태 전이 규칙(기획 예정 → 기획 중 → 제작 중 → 검토 대기 → 수정 요청 → 승인 → 제작 완료 → 게시 완료 → 보관), 역할별 권한 서버 검증, 수정 요청 의견 필수, 담당자·검토자·승인자 지정·알림, 승인 이력, 검토 센터(대기·수정 요청·승인 완료·이력·AI 검토)
+6. API 비용 관리: 모델·프로젝트·기능·일별·월별(12개월) 예상 비용, 사용 기록 CSV, 월 한도 경고·도달 알림, OpenAI Costs API(관리자 키) 실제 비용 카드(예상치와 구분)
+7. 통계·분석: 월별 제작·게시, 유형·상태·담당자별, 검토 소요일(평균·중앙값)·1회 승인율·검토자별 처리, 월별 AI 비용, CSV(엑셀 호환·수식 주입 방지)
+8. 대시보드: 다가오는 일정(14일), 전체 캘린더 연결
 
 ---
 
@@ -423,11 +469,12 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 이미지 내 한글 텍스트 품질 | 오탈자 | 텍스트 없는 이미지 생성 + 편집기 텍스트 레이어(기본 정책) |
 | 300DPI 인쇄 | 생성 해상도(약 1~1.5K px)로는 A4 300DPI(2480×3508) 미달 | 출력 시 DPI 계산·경고, 업스케일은 별도 선택 기능으로 제공 검토 |
 | Vercel 함수 실행 시간 | 이미지 생성이 오래 걸릴 수 있음 | 컷 단위 개별 요청 + 진행률 표시, 필요 시 `maxDuration` 설정(요금제 한도 확인), 장시간 일괄 작업은 작업 큐로 분리 |
-| Vercel Cron 빈도 | 요금제별 실행 빈도 제한 | 6단계에서 요금제 확인 후 Cron + Firestore 작업 큐(잠금·재시도), 필요 시 Cloud Scheduler 대안 |
+| Vercel Cron 빈도 | Hobby는 하루 1회(시각 오차 최대 1시간), Pro는 분 단위 | 기본 `0 0 * * *`(09:00 KST). 작업은 Firestore 큐(임대 잠금·재시도·중복 방지)로 실행하고, 관리자 [지금 처리]·[지금 실행]으로 즉시 실행 가능. Pro 요금제는 `vercel.json`을 `*/10 * * * *`로 바꾸면 10분 단위 |
 | 공공기관 정보 수집 | API 미제공 사이트 크롤링은 약관 위반 가능 | 공식 API 우선, 미제공 기관은 URL 등록·수동 업로드. 검증상태·출처 필수 |
 | 법령·사실 정확성 | AI 생성 오류 가능 | 출처 없는 조문·사례는 "미검증" 경고, 최종 검토·전문가 검토 판정 단계 |
-| 실제 API 사용량 조회 | 조직 단위 Usage API는 관리자 키 등 별도 권한 필요 | 응답 usage 기반 예상 비용 기록을 기본으로, 공식 Usage API 연동은 6단계 검토 |
-| Web Push | iOS는 홈 화면에 설치한 PWA에서만 지원 | 브라우저별 권한 확인 후 제공, 미지원 시 앱 내 알림 |
+| 실제 API 사용량 조회 | Costs API는 조직 Admin key 필요, 조직 전체(다른 앱 포함) 금액 | 응답 usage 기반 예상 비용을 기본으로 표시하고, `OPENAI_ADMIN_KEY`가 있으면 실제 비용 카드를 별도로 표시(예상치를 실제로 대체하지 않음) |
+| Web Push | iOS/iPadOS는 16.4+에서 홈 화면에 추가한 PWA만, 브라우저가 꺼져 있으면 OS별로 지연 | 지원 여부·권한 상태를 확인해 안내, 앱 안 알림은 항상 남김 |
+| 서버리스 실행 시간 | 크론 1회 60초, [지금 실행] 180초 | 크론은 50초 예산 안에서 처리하고 남은 작업은 다음 실행, 임대 만료 작업은 재시도 |
 | EPUB 생성 | 이미지 중심 전자책은 리플로우 제약 | 리플로우 EPUB 3에 그림(긴 웹툰은 쪽 비율로 분할)을 넣고, 판형 그대로 보려면 PDF 권장 |
 | PPTX 편집성 | 편집기 레이어를 PowerPoint 개체로 1:1 변환하기 어려움(말풍선 꼬리·회전·글자 맞춤) | 글상자·사각형·이미지·표는 편집 가능한 개체로, 표 셀 레이어는 실제 PowerPoint 표로 재구성. 말풍선은 사각형+글상자로 근사 |
 | Firestore 배열 제약 | 배열 안의 배열 저장 불가 | 슬라이드 표 행을 `{cells}` 객체로 저장(AI 출력은 서버·클라이언트에서 변환) |
@@ -531,8 +578,29 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 원소스 → 교육자료·TBM·퀴즈·전자책(주제 자동 입력), 대시보드 빠른 제작, 템플릿 갤러리·저장, 프롬프트 라이브러리 불러오기 | ✅ | 🧪 E2E(원소스 진입) | 템플릿 저장·프롬프트 불러오기는 수동 확인 |
 | 보안: Rules(새 유형은 같은 유형 프로젝트에만, 슬라이드 ≤60), 서버 권한(ai.generate·편집 권한), 개인정보 422, 비용 확인 누락 400, 열람자 403 | ✅ | 🧪 Rules + E2E | |
 
-### 6단계 (미구현)
-요청서 항목 중 1~5단계 범위를 제외한 기능은 ⏳. 사이드바에 단계 표시("6단계")가 붙어 있다. 검토 및 승인 관리 메뉴는 AI 검토 기록까지(🟡), 승인 워크플로는 6단계.
+### 6단계 (완료)
+| 기능 | 상태 | 테스트 | 비고 |
+|---|:-:|---|---|
+| 반복 규칙(KST, 매일·매주 요일·매월 날짜/n번째·마지막 요일·매년, 간격·종료·제외일, 월말 보정) | ✅ | 🧪 단위 | |
+| 콘텐츠 캘린더 월·주·목록, 프리셋, 이 날짜만 제외, 프로젝트·법령 시행·계절 표시 | ✅ | 🧪 E2E + 단위 | 드래그 이동 미제공(수정 화면에서 날짜 변경) |
+| 일정 알림(크론 시점 발송, 고정 ID로 중복 없음, 늦은 발송 표시) | ✅ | 🧪 E2E + 단위 | 발송 정확도는 크론 주기에 따름 |
+| 정기 주제 추천 탭(계절·법령 시행·예약 추천 결과 → 기획실) | ✅ | 수동 | |
+| 예약 작업 등록·수정·켜기/끄기·삭제, 비용 동의·1회 상한 | ✅ | 🧪 E2E | |
+| 작업 큐: 중복 방지·임대·재시도·취소·이력·실패 알림, 크론 인증 | ✅ | 🧪 E2E + 단위 | 실행 중 취소는 단계 사이에서 중단 |
+| 예약 AI 초안 → ‘적용 대기’ → 사용자 적용(포스터·카드뉴스·교육자료·TBM·퀴즈) | ✅ | 🧪 E2E(포스터) | 웹툰·게시자료·전자책은 프로젝트·기본정보만 생성 |
+| 알림 벨·알림 센터·Web Push(구독·테스트·만료 정리, 서비스 워커 수신) | ✅ | 🧪 E2E(모의 푸시 서버) | 실제 브라우저 푸시 서비스(FCM·APNs·Mozilla) 수신은 **미검증** |
+| 검토·승인 워크플로·승인 이력·검토 센터 | ✅ | 🧪 E2E + 단위 + Rules | 프로젝트 상태는 상세 화면 폼에서 직접 바꾸지 않음 |
+| API 사용량: 모델·프로젝트·기능·일별·12개월, CSV, 경고·도달 알림, 실제 비용 카드 | ✅ | 🧪 E2E(모의 Costs API) + 단위 | 실제 Costs API 응답은 **미검증** |
+| 통계·분석·CSV | ✅ | 🧪 E2E + 단위 | |
+| 보안: Rules(일정 검증, 서버 전용 컬렉션, 알림 읽음만), 서버 권한, 열람자 403 | ✅ | 🧪 Rules + E2E | |
+
+### 6단계 미검증·제약 사항
+- **Vercel Cron은 배포 환경에서만 동작**한다. 로컬·E2E에서는 `CRON_SECRET`으로 `/api/cron/tick`을 직접 호출해 검증했다. Hobby 요금제는 하루 1회(09:00 KST 전후 최대 1시간 오차)라 알림·예약이 최대 하루 늦을 수 있다(늦게 발송된 알림은 표시). Pro 요금제는 `vercel.json`의 주기를 줄일 수 있다.
+- Web Push는 자체 서명 HTTPS 모의 푸시 서버로 요청 형식(aes128gcm 암호화·VAPID 서명·410 정리)만 검증했다. 실제 기기 수신, 서비스 워커 알림 표시·클릭 이동은 배포 후 PC·안드로이드·iOS(홈 화면 PWA)에서 확인이 필요하다.
+- OpenAI Costs API는 공개 문서 형식 기준 모의 서버로만 검증했다. 형식이 다르면 ‘해석 불가’로 표시하고 추정치로 대체하지 않는다.
+- 예약 작업은 등록자 권한으로 실행되며 실행 시점에 권한을 다시 확인한다(권한이 낮아지면 실패 처리). 예약된 법령 확인은 원문을 바꾸지 않고 ‘재확인 필요’만 표시한다.
+- 크론 1회 실행 시간(약 50초)을 넘는 작업량은 다음 실행으로 넘어간다. 대량 예약은 권장하지 않는다.
+- 캘린더 드래그 이동, 외부 캘린더(구글·아웃룩) 연동, 이메일 알림은 제공하지 않는다.
 
 ### 2단계 미검증·제약 사항
 - 실제 OpenAI 호출(텍스트·이미지 품질, 캐릭터 일관성, 마스크 편집 지원)은 API Key가 없어 **모의 서버(e2e/mock-openai.mjs)로만 검증**했다. 운영 전 환경설정 → 연결 테스트와 실제 컷 1장 생성으로 확인 필요.
@@ -572,12 +640,12 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 
 ## 13. 테스트 계획
 
-| 종류 | 명령 | 내용 | 1단계 결과 |
+| 종류 | 명령 | 내용 | 최신 결과(6단계 완료 시점) |
 |---|---|---|---|
 | 정적 검사 | `npm run lint`, `npm run typecheck` | ESLint(react-hooks 포함), TypeScript | 통과 |
-| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치, (4단계) 조문 번호·법령 대조·전후 비교, AI 추출 적용·미확인 상태, URL 정규화·키워드·제목 유사도, RSS/Atom·법령 XML 해석, SSRF(허용 도메인·사설 주소), 중복 검사, 검토 판정 병합·법령 언급 추출, 위험 수준, (5단계) 위험성평가·AI 출력 보정·교육시간, 슬라이드 구성(로고·색·배지·표 넘침), PPTX·DOCX 구조, TBM·퀴즈 양식, 전자책 쪽 배치·자동 목차·EPUB 구조, Firestore 저장 형식(배열 중첩 없음) | 81개 통과 |
-| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인 / 4단계: 재해사례·법령 검증 권한, 수집 자료 서버 생성, 출처 수집 결과, 키워드, 기획 소유권, 검토 기록 위·변조 방지, 안전보건 자료 Storage / 5단계: 교육자료·TBM·퀴즈·전자책 유형 일치, 퀴즈 프로젝트, 교육·TBM·전자책 템플릿) | 39개 통과 |
-| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 / 4단계(`e2e/stage4.e2e.mjs`, 모의 OpenAI·법령 DRF·RSS 서버): 키워드→RSS 수집(중복)→SSRF 차단→URL 등록(중복)→사고경위서 익명화·AI 추출→검증→법령 API 가져오기·개정 반영→직접 등록(미검증)→수칙·위험요인→주제 추천(가짜 근거 제거)→계획서(법령 검증 표시)→중복 검사·5가지 선택→제작 시작→포스터 AI 검토(17항목·이미지)→처리 상태→대시보드→열람자 403 / 5단계(`e2e/stage5.e2e.mjs`, 모의 OpenAI): 재해사례·법령 DB→교육자료 AI 생성(근거 전달·법령 검증·가상 예시)→슬라이드·강사 설명→최종 검토 전 차단→PPTX(표·노트·글꼴)·DOCX 5종·PDF→퀴즈 가져오기→TBM A4 PDF·DOCX→퀴즈 AI→전자책(표지·불러오기·머리말·목차)→PDF(A5·쪽 수)·EPUB→원소스 진입→400·422·403 | 1단계 23개 + 2단계 21개 + 3단계 20개 + 4단계 20개 + 5단계 19개 통과 |
+| 단위 테스트 | `npm run test:unit` | 권한 매트릭스, 비용 계산·한도 판정, 설정 병합, 업로드 검증, 멱등키, 입력 스키마, (2단계) 익명화·프롬프트 구성·편집기 자동 배치, (3단계) 규격·DPI, 템플릿 슬롯·글자 맞춤·비례 조정, 포스터·카드 구성, 게시 HTML 이스케이프·URL, 원소스 버전 비교, 웹툰 격자 배치, (4단계) 조문 번호·법령 대조·전후 비교, AI 추출 적용·미확인 상태, URL 정규화·키워드·제목 유사도, RSS/Atom·법령 XML 해석, SSRF(허용 도메인·사설 주소), 중복 검사, 검토 판정 병합·법령 언급 추출, 위험 수준, (5단계) 위험성평가·AI 출력 보정·교육시간, 슬라이드 구성(로고·색·배지·표 넘침), PPTX·DOCX 구조, TBM·퀴즈 양식, 전자책 쪽 배치·자동 목차·EPUB 구조, Firestore 저장 형식(배열 중첩 없음), (6단계) 반복 규칙(KST·월말·n번째/마지막 요일·제외일)·작업 상태 전이·재시도·알림 시점·워크플로 권한·예상 비용·통계·CSV·Costs API 해석·캘린더 표시 항목 | 123개 통과 |
+| 보안 규칙 | `npm run test:rules` | Firestore/Storage 에뮬레이터 + `@firebase/rules-unit-testing` (2단계: 캐릭터 공식 지정, 라이브러리 소유권, 에피소드·컷 소유권, 프로젝트 Storage 소유권 / 3단계: 콘텐츠·템플릿·원소스·변경 확인 / 4단계: 재해사례·법령 검증 권한, 수집 자료 서버 생성, 출처 수집 결과, 키워드, 기획 소유권, 검토 기록 위·변조 방지, 안전보건 자료 Storage / 5단계: 교육자료·TBM·퀴즈·전자책 유형 일치, 퀴즈 프로젝트, 교육·TBM·전자책 템플릿) / 6단계: 일정 검증·서버 전용 컬렉션(schedules·jobs·approvalRecords·pushSubscriptions)·알림 읽음만 | 44개 통과 |
+| E2E | `npm run test:e2e` | 1단계(`e2e/stage1.e2e.mjs`): 가입→프로젝트→버전→브랜드→설정→권한→API 차단→모바일·다크 / 2단계(`e2e/stage2.e2e.mjs`): OpenAI 모의 서버로 캐릭터→배경→프롬프트→웹툰 STEP 1~8 전체, 마스크 합성 픽셀 검증, 출력 파일 검증, 409·402·403·422 / 3단계(`e2e/stage3.e2e.mjs`): 원소스(익명화)→A3 포스터(AI 문구·이미지·AI 편집·템플릿 저장·PDF/PNG 크기)→카드뉴스 8쪽(일괄 이미지·페이지 재생성·ZIP/PDF)→템플릿 재사용→게시자료(ZIP 내용)→원소스 변경 확인→원소스 웹툰, 409·422·403 / 4단계(`e2e/stage4.e2e.mjs`, 모의 OpenAI·법령 DRF·RSS 서버): 키워드→RSS 수집(중복)→SSRF 차단→URL 등록(중복)→사고경위서 익명화·AI 추출→검증→법령 API 가져오기·개정 반영→직접 등록(미검증)→수칙·위험요인→주제 추천(가짜 근거 제거)→계획서(법령 검증 표시)→중복 검사·5가지 선택→제작 시작→포스터 AI 검토(17항목·이미지)→처리 상태→대시보드→열람자 403 / 5단계(`e2e/stage5.e2e.mjs`, 모의 OpenAI): 재해사례·법령 DB→교육자료 AI 생성(근거 전달·법령 검증·가상 예시)→슬라이드·강사 설명→최종 검토 전 차단→PPTX(표·노트·글꼴)·DOCX 5종·PDF→퀴즈 가져오기→TBM A4 PDF·DOCX→퀴즈 AI→전자책(표지·불러오기·머리말·목차)→PDF(A5·쪽 수)·EPUB→원소스 진입→400·422·403 / 6단계(`e2e/stage6.e2e.mjs`, 모의 OpenAI·Costs API·HTTPS 푸시 서버): 반복 일정·제외→크론 인증·알림 중복 방지→알림 센터→Web Push(구독·암호화·410 정리)→유료 예약 동의→AI 초안 예약·실행→적용 대기→사용자 적용→무료 초안→실패·재실행·중복 실행 409·취소→예약 도래 중복 방지→검토·승인 전 과정→검토 센터→통계·사용량 CSV·실제 비용→대시보드→열람자 403 | 1단계 23개 + 2단계 21개 + 3단계 20개 + 4단계 20개 + 5단계 19개 + 6단계 23개 통과 |
 | 빌드 | `npm run build` | 프로덕션 빌드(프리렌더 검증) | 통과 |
 | 수동 | 실제 Firebase/OpenAI 프로젝트 | Google 로그인, 실제 AI 연결 테스트, Vercel 배포 | 사용자 환경 설정 후 수행 필요 |
 
@@ -586,7 +654,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 3단계(수행): 모의 API 기반 E2E, 출력 파일 검증(PDF 용지 크기·PNG 픽셀·ZIP 구성·HTML 내용).
 - 4단계(수행): 모의 OpenAI·국가법령정보센터·RSS 서버 기반 E2E, 단위(해석·유사도·SSRF), Rules(검증 권한·서버 전용 쓰기).
 - 5단계(수행): 모의 API 기반 E2E, PPTX/DOCX/EPUB/PDF 산출물 파싱 검증(슬라이드 수·표·노트·문서 내용·용지 크기·쪽 수·EPUB 구조).
-- 6단계: 작업 큐 중복 실행·재시도·취소 테스트, Cron 엔드포인트 인증 테스트.
+- 6단계(수행): 모의 OpenAI·Costs API·HTTPS 푸시 서버 기반 E2E(`e2e/stage6.e2e.mjs`: 캘린더 반복·제외, 크론 인증·알림 중복 방지, Web Push, 예약 작업 비용 동의·실행·적용 대기·실패·재실행·중복 방지·취소, 승인 워크플로, 통계·사용량 CSV, 열람자 403), 단위(반복 규칙·작업 상태 전이·알림 시점·워크플로·통계·CSV·Costs 해석), Rules(6단계 컬렉션).
 
 ### 1단계 테스트 중 발견·수정한 결함
 | 결함 | 원인 | 조치 |
@@ -631,3 +699,14 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | PPTX 이미지 맞춤 옵션 타입 오류, 템플릿 헬퍼 생성 오류, 쪽 배치 필터 타입 오류 | 라이브러리 타입·코드 생성 실수 | 로고는 contain·그림은 cover로 단순화, 헬퍼 정리 |
 | 1단계 E2E가 '교육자료 빠른 제작 = 프로젝트 대화상자', '교육자료 = 개발 예정'을 전제 | 5단계로 교육자료가 실제 제작소가 됨 | 빠른 제작 링크(/education?new=1) 확인 후 프로젝트 관리 경로로 생성, 개발 예정 확인은 통계(6단계) 기준으로 변경 |
 | E2E에서 같은 test-id가 2개 잡힘(숨김 상태의 이전 화면), 한글 다운로드 파일명이 'download'로 보고됨 | Next.js 16 라우트 보존(Activity), 헤드리스 Chromium의 파일명 보고 방식 | 테스트는 보이는 요소만 선택하고 파일은 이름 대신 내용으로 검증(앱 동작 문제 아님) |
+
+### 6단계 테스트 중 발견·수정한 결함
+| 결함 | 원인 | 조치 |
+|---|---|---|
+| 반복 규칙 테스트에서 '2027년 1월 첫째 월요일' 기대값 오류 | 테스트 작성 실수(1월 4일이 맞음) | 기대값 수정, n번째·마지막 요일 경계 테스트 추가 |
+| 열람자가 승인 API를 호출하면 403 대신 409(상태 전이 오류)가 반환되어 프로젝트 상태가 드러남 | 전이 규칙을 권한보다 먼저 검사 | 권한을 먼저 확인하도록 순서 변경 |
+| 대화상자 초기화 effect가 lint 규칙(react-hooks/set-state-in-effect) 위반 | 열릴 때마다 상태를 effect로 초기화 | 열릴 때만 마운트해 초기값으로 생성 |
+| 프로젝트 상세 폼에서 상태를 직접 바꾸면 승인 이력·알림이 남지 않음 | 1단계 폼이 status를 직접 저장 | 상태 선택을 잠그고 [검토 및 승인] 패널(서버 API)로만 변경 |
+| 1단계 E2E의 '개발 예정 메뉴' 확인 대상(통계)이 실제 기능이 됨 | 6단계로 모든 메뉴 구현 | 통계 화면 진입 확인으로 변경 |
+| E2E에서 '모두 읽음' 직후 DB에 읽지 않은 알림이 남은 것으로 보임 | 화면이 서버 반영 전에 먼저 갱신(지연 보정) | 테스트가 서버 반영을 기다리도록 수정(앱 동작은 정상) |
+| E2E 상태 대기 함수가 실제로 기다리지 않음 | Playwright `waitForFunction`에 async 함수를 주면 Promise가 참으로 평가됨 | Node 측에서 DB 상태를 폴링 |

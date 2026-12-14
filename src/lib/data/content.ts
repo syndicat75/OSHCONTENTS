@@ -5,151 +5,34 @@ import { addDoc, arrayUnion, collection, doc, getDocs, onSnapshot, query, server
 import { firebase } from "@/lib/firebase/client";
 import { createProject, EMPTY_PROJECT_INPUT, trashProject } from "./projects";
 import type { Project, StoredFile, UserProfile } from "@/lib/domain/types";
-import {
-  rolesForCount,
-  type CardnewsBasics,
-  type ContentImage,
-  type ContentItem,
-  type ContentKind,
-  type PosterBasics,
-  type PublishingBasics,
-} from "@/lib/domain/content";
+import type { ContentImage, ContentItem, ContentKind, PosterBasics } from "@/lib/domain/content";
 import type { WebtoonEpisode, WebtoonPanel } from "@/lib/domain/webtoon";
-import type { EbookBasics, EducationBasics, QuizBasics, TbmBasics } from "@/lib/domain/education";
 
 /* =====================================================================
  * 3단계 콘텐츠(contents 컬렉션): 포스터·카드뉴스·홈페이지 게시자료
  * 콘텐츠마다 콘텐츠 제작 이력(projects) 1건이 함께 생성되어 검토·버전·상태를 관리한다.
  * ===================================================================== */
 
-export const DEFAULT_POSTER_BASICS: PosterBasics = {
-  title: "",
-  topic: "",
-  posterType: "prevention",
-  design: "illustration",
-  paper: "A4",
-  orientation: "portrait",
-  customMm: { w: 210, h: 297 },
-  brandId: null,
-  characterIds: [],
-  industry: "",
-  accidentType: "",
-  message: "",
-  templateKey: "poster-classic",
-  basedOnRealAccident: false,
-};
-
-export const DEFAULT_CARDNEWS_BASICS: CardnewsBasics = {
-  title: "",
-  topic: "",
-  pageCount: 8,
-  roles: rolesForCount(8),
-  size: "portrait",
-  design: "illustration",
-  brandId: null,
-  characterIds: [],
-  industry: "",
-  accidentType: "",
-  message: "",
-  templateKey: "card-clean",
-  basedOnRealAccident: false,
-};
-
-export const DEFAULT_PUBLISHING_BASICS: PublishingBasics = {
-  title: "",
-  sourceKind: "none",
-  sourceId: null,
-  brandId: null,
-  homepageUrl: "",
-  board: "",
-};
-
-export const DEFAULT_EDUCATION_BASICS: EducationBasics = {
-  title: "",
-  eduType: "worker-regular",
-  customType: "",
-  audience: "생산직 근로자",
-  durationMin: 30,
-  purpose: "",
-  industry: "",
-  accidentType: "",
-  difficulty: "intermediate",
-  method: "mixed",
-  slideCount: 14,
-  lawsNote: "",
-  topic: "",
-  excluded: "",
-  references: "",
-  referenceNames: [],
-  caseIds: [],
-  templateKey: "edu-clean",
-  design: "illustration",
-  brandId: null,
-};
-
-export const DEFAULT_TBM_BASICS: TbmBasics = {
-  title: "",
-  workName: "",
-  workContent: "",
-  durationMin: 5,
-  date: "",
-  location: "",
-  team: "",
-  leader: "",
-  industry: "",
-  accidentType: "",
-  equipment: "",
-  hazardsHint: "",
-  participantRows: 12,
-  templateKey: "tbm-standard",
-  brandId: null,
-  educationId: null,
-};
-
-export const DEFAULT_QUIZ_BASICS: QuizBasics = {
-  title: "",
-  topic: "",
-  audience: "근로자",
-  industry: "",
-  accidentType: "",
-  difficulty: "intermediate",
-  mcqCount: 5,
-  oxCount: 5,
-  educationId: null,
-  brandId: null,
-};
-
-export const DEFAULT_EBOOK_BASICS: EbookBasics = {
-  title: "",
-  subtitle: "",
-  author: "",
-  publisher: "",
-  mode: "image",
-  trim: "A5",
-  header: "",
-  footer: "",
-  pageNumbers: true,
-  showLogo: true,
-  publishedAt: new Date().toISOString().slice(0, 10),
-  edition: "초판 1쇄",
-  copyright: "이 책의 내용은 사내 안전보건 교육 목적으로만 사용할 수 있습니다.",
-  brandId: null,
-  coverTemplate: "ebook-classic",
-};
-
-export type BasicsOf<K extends ContentKind> = K extends "poster"
-  ? PosterBasics
-  : K extends "cardnews"
-    ? CardnewsBasics
-    : K extends "publishing"
-      ? PublishingBasics
-      : K extends "education"
-        ? EducationBasics
-        : K extends "tbm"
-          ? TbmBasics
-          : K extends "quiz"
-            ? QuizBasics
-            : EbookBasics;
+export {
+  DEFAULT_POSTER_BASICS,
+  DEFAULT_CARDNEWS_BASICS,
+  DEFAULT_PUBLISHING_BASICS,
+  DEFAULT_EDUCATION_BASICS,
+  DEFAULT_TBM_BASICS,
+  DEFAULT_QUIZ_BASICS,
+  DEFAULT_EBOOK_BASICS,
+  type BasicsOf,
+} from "@/lib/content/defaults";
+import {
+  DEFAULT_POSTER_BASICS,
+  DEFAULT_CARDNEWS_BASICS,
+  DEFAULT_PUBLISHING_BASICS,
+  DEFAULT_EDUCATION_BASICS,
+  DEFAULT_TBM_BASICS,
+  DEFAULT_QUIZ_BASICS,
+  DEFAULT_EBOOK_BASICS,
+  type BasicsOf,
+} from "@/lib/content/defaults";
 
 function contentData<K extends ContentKind>(profile: UserProfile, kind: K, projectId: string, basics: BasicsOf<K>) {
   return {
@@ -337,4 +220,9 @@ export async function recordPublished(profile: UserProfile, content: ContentItem
   const { db } = firebase();
   await updateContent(profile, content.id, { published: { url, at: new Date().toISOString(), by: profile.displayName } });
   await updateDoc(doc(db, "projects", content.projectId), { publishedUrl: url, publishedAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: profile.uid });
+}
+
+/** 6단계: 예약 작업이 만든 AI 초안 지우기(적용했거나 사용자가 버린 경우) */
+export async function clearPendingProposal(profile: UserProfile, id: string) {
+  await updateContent(profile, id, { pendingProposal: null });
 }

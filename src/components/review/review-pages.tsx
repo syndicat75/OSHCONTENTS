@@ -16,7 +16,7 @@ import { ReviewDisclaimer, ReviewResult, VerdictBadge } from "./ai-review";
 
 const KIND_LABEL: Record<string, string> = { webtoon: "웹툰", poster: "포스터", cardnews: "카드뉴스", publishing: "게시자료" };
 
-export function ReviewList() {
+export function ReviewList({ embedded = false }: { embedded?: boolean }) {
   const { profile } = useSession();
   const params = useSearchParams();
   const projectId = params.get("project");
@@ -24,7 +24,7 @@ export function ReviewList() {
   const rows = projectId ? data.filter((r) => r.projectId === projectId) : data;
   return (
     <div className="space-y-6">
-      <PageHeader title="AI 콘텐츠 검토" description="프로젝트 화면에서 실행한 AI 검토 기록입니다. 새 검토는 각 프로젝트 상세 화면에서 실행하세요." />
+      {!embedded && <PageHeader title="AI 콘텐츠 검토" description="프로젝트 화면에서 실행한 AI 검토 기록입니다. 새 검토는 각 프로젝트 상세 화면에서 실행하세요." />}
       <ReviewDisclaimer text={REVIEW_DISCLAIMER} />
       {loading ? (
         <Skeleton className="h-40 w-full" />

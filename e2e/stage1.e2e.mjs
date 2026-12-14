@@ -149,8 +149,11 @@ try {
     await page.screenshot({ path: `${SHOTS}/02-project-detail.png` });
   });
 
-  await step("검토 패널에서 승인", async () => {
-    await page.getByRole("button", { name: "승인", exact: true }).click();
+  await step("검토 및 승인 패널: 검토 요청 → 승인(6단계 워크플로)", async () => {
+    const panel = page.locator('[data-testid="workflow-panel"]:visible');
+    await panel.getByTestId("wf-requestReview").click();
+    await panel.getByTestId("wf-approve").click();
+    await panel.getByTestId("approval-history").locator("li").nth(1).waitFor();
     await page.getByText("승인 완료").first().waitFor();
   });
 
@@ -243,10 +246,9 @@ try {
     await page.getByText("Firebase 에뮬레이터 모드로 실행 중입니다").waitFor();
   });
 
-  await step("미구현 메뉴는 '개발 예정' 안내 표시", async () => {
+  await step("통계 메뉴(6단계 구현) 진입", async () => {
     await page.goto(`${BASE}/analytics`);
-    await page.getByText("개발 예정 메뉴").first().waitFor();
-    await page.getByText("6단계").first().waitFor();
+    await page.locator('[data-testid="analytics"]:visible').waitFor();
   });
 
   await step("대시보드 통계 반영", async () => {

@@ -52,7 +52,7 @@ export function PlannerHome() {
   const { confirmCost, costDialog } = useCostConfirm();
   const [criteria, setCriteria] = React.useState<string[]>(["recentAccidents", "seasonal", "readyMix", "quarry"]);
   const [industry, setIndustry] = React.useState("");
-  const [userTopic, setUserTopic] = React.useState("");
+  const [userTopic, setUserTopic] = React.useState(() => (params.get("topic") ?? "").slice(0, 500));
   const [count, setCount] = React.useState(5);
   const [recs, setRecs] = React.useState<PlanRecommendation[] | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);

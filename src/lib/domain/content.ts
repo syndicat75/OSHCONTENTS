@@ -257,10 +257,23 @@ interface ContentBase {
   images: ContentImage[];
   reviewChecked: boolean;
   published: { url: string; at: string; by: string } | null;
+  /** 6단계: 예약 작업이 만든 AI 초안(사용자가 확인 후 [적용]해야 반영) */
+  pendingProposal?: PendingProposal | null;
   deleted: boolean;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
   updatedBy: string;
+}
+
+export interface PendingProposal {
+  source: "schedule";
+  jobId: string;
+  scheduleName: string;
+  /** copy: 포스터·카드뉴스 문구 응답, generate: 교육자료·TBM·퀴즈 응답 */
+  api: "copy" | "generate";
+  data: Record<string, unknown>;
+  model: string;
+  createdAt: string;
 }
 export interface PosterContent extends ContentBase {
   kind: "poster";

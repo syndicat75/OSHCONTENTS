@@ -3,7 +3,7 @@
 산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 웹앱에서 수행하는 AI 기반 콘텐츠 통합 제작 플랫폼입니다.
 
 - 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
-- 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토)·5단계(교육자료·TBM·퀴즈·전자책) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
+- 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토)·5단계(교육자료·TBM·퀴즈·전자책)·6단계(캘린더·예약 제작·알림·승인·통계·비용 관리) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
 - 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 
 > ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
@@ -23,7 +23,7 @@
 | AI 기반 | 서버 전용 AI 게이트웨이(예상 비용 → 월 한도 → 중복 실행 방지 → 호출 → 사용량 기록), AI 사용량 화면 |
 | 기타 | 사이드바 접기·모바일 메뉴, 라이트/다크 모드, 반응형, PWA 설치, 미구현 메뉴의 단계 안내 |
 
-## 2~5단계에서 추가된 기능
+## 2~6단계에서 추가된 기능
 
 | 영역 | 기능 |
 |---|---|
@@ -46,7 +46,13 @@
 | 안전보건 퀴즈 제작소 | 객관식·OX AI 출제/교육자료에서 가져오기(AI 호출 없음)/직접 작성, 문제지·정답지 PDF·DOCX |
 | 안전보건 전자책 제작소 | 책 정보·표지·저자·발행기관·머리말(AI 초안)·챕터·웹툰/포스터/카드뉴스/교육자료/TBM/퀴즈/재해사례 불러오기·새 글 페이지·순서 변경·참고문헌/출처·판권, **자동 목차·쪽 번호**·머리글/바닥글·로고, 이미지/텍스트 중심 → **PDF·EPUB**(외부 서점 등록 없음) |
 
-캘린더·예약 제작·승인 워크플로(6단계)는 사이드바에 단계가 표시됩니다.
+| 콘텐츠 캘린더(6단계) | 월·주·목록 보기, 일정 유형 9종, **반복**(매일·매주 요일·매월 날짜/n번째 요일·매년, 종료일, 이 날짜만 제외), 알림(일정 시각~1주 전), 프리셋(매주 월요일 웹툰 기획·매월 첫째 주 정기교육자료), 프로젝트 마감·게시일·법령 시행일·계절 이슈 자동 표시 |
+| 정기 주제 추천 | 이번 달·다음 달 계절 이슈, 시행 예정 법령, 예약 추천 결과 → 기획실로 이어서 작성 |
+| 예약 제작 | 공식기관 자료 수집·법령 개정 확인·주제 추천·콘텐츠 초안 생성을 예약(반복). 서버 작업 큐(중복 방지·재시도·취소·실행 이력·실패 알림), **유료 작업은 1회 예상 비용 동의·상한 필수**, AI 초안은 **‘적용 대기’로 저장되어 사용자가 [적용]해야 반영** |
+| 알림 | 알림 벨·알림 센터, **Web Push**(PC·안드로이드·iOS 홈 화면 PWA, 지원·권한 확인, 테스트 발송) |
+| 검토 및 승인 관리 | 기획 예정 → … → 게시 완료 → 보관 상태 전이(서버에서 역할 검증), 수정 요청 의견 필수, 담당자·검토자·승인자 알림, 승인 이력, 검토 센터 |
+| API 비용 관리 | 모델·프로젝트·기능·일별·12개월 예상 비용, 사용 기록 CSV, 한도 경고·도달 알림, (선택) OpenAI 실제 비용 카드 |
+| 통계 및 분석 | 월별 제작·게시, 유형·상태·담당자별, 검토 소요일·1회 승인율, 월별 AI 비용, CSV(엑셀 호환) |
 
 ---
 
@@ -162,6 +168,32 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 - PPTX·DOCX 글꼴은 Noto Sans KR입니다. 발표 PC에 글꼴이 없으면 대체 글꼴로 보이므로 [Google Fonts](https://fonts.google.com/noto/specimen/Noto+Sans+KR)에서 설치를 권장합니다.
 - 전자책은 출력할 때 수록 콘텐츠의 최신 내용을 불러옵니다. 이미지 중심 EPUB은 글자 검색·크기 조절이 되지 않으므로 필요하면 '텍스트 중심' 또는 '그림+글'을 선택하세요.
 
+### 운영 자동화(6단계) 설정
+모두 **선택**입니다. 설정하지 않으면 해당 기능 화면에 필요한 설정이 안내되고, 나머지 기능은 그대로 동작합니다.
+
+1. **예약 작업·일정 알림 자동 실행(Vercel Cron)**
+   - 긴 임의 문자열을 만들어 Vercel 환경변수 `CRON_SECRET`에 넣고 재배포합니다(16자 이상). 예: `openssl rand -hex 32`
+   - `vercel.json`에 크론(`/api/cron/tick`, 매일 00:00 UTC = **09:00 KST**)이 등록되어 있어 배포 시 자동 적용됩니다.
+   - **Hobby 요금제는 하루 1회만** 실행되고 시각 오차가 최대 1시간입니다. 그래서 알림·예약 작업이 최대 하루 늦을 수 있습니다. **Pro 요금제**라면 `vercel.json`의 `schedule`을 `*/10 * * * *`(10분마다) 등으로 바꿀 수 있습니다. 요금은 Vercel 요금표에서 확인하세요.
+   - 크론 없이도 관리자가 [콘텐츠 캘린더·예약 → 예약 작업 → 지금 처리]로 바로 처리할 수 있습니다. 각 예약 작업에는 [지금 실행]도 있습니다.
+2. **Web Push**
+   - 키 생성:
+     ```bash
+     npx web-push generate-vapid-keys
+     ```
+   - 생성된 키를 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`에 넣습니다. `VAPID_SUBJECT`에는 `mailto:관리자메일`을 넣습니다. 개인키는 비밀입니다.
+   - 사용자는 [알림 → 이 기기에서 알림 받기]에서 허용합니다. HTTPS 배포 주소에서만 동작합니다.
+   - **iPhone·iPad**(iOS 16.4+)는 Safari [공유 → 홈 화면에 추가]로 설치한 앱에서만 알림을 받을 수 있습니다.
+3. **실제 OpenAI 비용 표시(선택)**
+   - OpenAI 조직 설정 → Admin keys에서 관리자 키를 발급해 `OPENAI_ADMIN_KEY`에 넣습니다. 일반 API 키로는 조회되지 않습니다.
+   - 이 금액은 조직 전체(다른 앱 포함)의 실제 청구 기준입니다. 앱 화면의 ‘예상 비용’과 구분해 표시됩니다.
+4. **Firestore 인덱스 배포**: 6단계에서 작업 큐·알림·승인 이력 인덱스가 추가되었습니다.
+   ```bash
+   firebase deploy --only firestore:rules,firestore:indexes
+   ```
+- 예약 작업은 **등록한 사람의 권한**으로 실행되며, 실행할 때마다 권한을 다시 확인합니다. 유료 작업은 등록 시 1회 예상 비용 동의와 1회 상한이 필요하고, 월 한도를 넘으면 실행되지 않습니다.
+- 예약된 법령 개정 확인은 원문을 바꾸지 않습니다. ‘재확인 필요’로 표시하고 관리자에게 알립니다. 프로젝트 상태는 [검토 및 승인] 패널에서만 바꿉니다(이력·알림 기록).
+
 ## Vercel 배포
 
 1. GitHub 저장소를 Vercel에 Import (Framework: Next.js, 기본 빌드 명령 그대로).
@@ -187,18 +219,19 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 | `npm run test:unit` | 단위 테스트 |
 | `npm run test:rules` | Firestore·Storage 보안 규칙 테스트(에뮬레이터 자동 실행, Java 필요) |
 | `npm test` | 단위 + 규칙 테스트 |
-| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1~5단계. 2~5단계는 OpenAI·국가법령정보센터·RSS 모의 서버 사용·과금 없음. `E2E_ONLY=stage5`처럼 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
+| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1~6단계. 2~6단계는 OpenAI·국가법령정보센터·RSS·OpenAI Costs·Web Push 모의 서버 사용·과금 없음. `E2E_ONLY=stage6`처럼 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
 
 ---
 
 ## 프로젝트 구조 요약
 
 ```
-src/app/(app)/*      인증 후 화면 (dashboard, projects, webtoon, poster, cardnews, publishing, templates, osmu, accidents, laws, safety-rules, hazards, intel, planner, reviews, education, tbm, quiz, ebook, …, [module])
+src/app/(app)/*      인증 후 화면 (dashboard, projects, webtoon, poster, cardnews, publishing, templates, osmu, accidents, laws, safety-rules, hazards, intel, planner, reviews, education, tbm, quiz, ebook, calendar, notifications, analytics, usage, …)
 src/app/api/*        서버 API (토큰·권한 검증)
 src/components/*     UI·레이아웃·공용 컴포넌트, design/(공용 디자인 편집기·렌더러), content/(포스터·카드뉴스·게시자료 공용), education/(교육자료·TBM·퀴즈), ebook/(전자책)
 src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증, design/(템플릿·슬롯 채우기), content/(AI 스키마·게시 HTML), export/(PPTX·DOCX), ebook/(쪽 배치·EPUB)
-src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이, 법령 API, SSRF 방지 수집, 기획·검토)
+src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이, 법령 API, SSRF 방지 수집, 기획·검토, ops/(작업 큐·크론·알림·Web Push))
+vercel.json          Vercel Cron(매일 09:00 KST)
 firestore.rules      Firestore 보안 규칙     storage.rules   Storage 보안 규칙
 tests/ e2e/          단위·규칙·E2E 테스트
 ```
@@ -211,3 +244,4 @@ tests/ e2e/          단위·규칙·E2E 테스트
 - [ ] OpenAI 대시보드의 사용 한도 + 앱의 월 비용 한도 설정
 - [ ] (4단계) `LAW_API_OC` 설정 시 Open API 신청 정보(도메인·IP)와 서버 일치 확인, `INTEL_ALLOWED_HOSTS`는 공식기관 도메인만
 - [ ] Firebase Authentication 승인된 도메인 정리
+- [ ] (6단계) `CRON_SECRET`(16자 이상)·`VAPID_PRIVATE_KEY`·`OPENAI_ADMIN_KEY`는 비밀 환경변수로만 저장, Firestore 인덱스 배포

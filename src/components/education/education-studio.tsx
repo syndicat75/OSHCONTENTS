@@ -6,7 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, FileDown, FileText, GraduationCap, LayoutTemplate, ListChecks, Loader2, Presentation, Save, ShieldCheck, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth/auth-provider";
 import { useBrands } from "@/lib/data/hooks";
-import { createContent, DEFAULT_QUIZ_BASICS, updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { clearPendingProposal, createContent, DEFAULT_QUIZ_BASICS, updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { PendingProposalBar } from "@/components/content/pending-proposal";
 import { markTemplateUsed, useTemplates } from "@/lib/data/templates";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { composeEduSlides } from "@/lib/design/education";
@@ -168,6 +169,7 @@ function StepMaterial({ c, brand, canEdit, onNext }: { c: EducationContent; bran
       setDraft(proposal.result);
       setDirty(false);
       setProposal(null);
+      if (c.pendingProposal) void clearPendingProposal(profile, c.id).catch(() => {});
       if (!c.pages.length) {
         const n = await compose(proposal.result);
         notifySuccess(`교육자료를 적용하고 슬라이드 ${n}장을 만들었습니다.`, "내용을 검토·수정한 뒤 슬라이드를 편집하세요.");
@@ -207,6 +209,7 @@ function StepMaterial({ c, brand, canEdit, onNext }: { c: EducationContent; bran
             <AlertTriangle className="mr-1 inline size-3.5 text-warning" />
             {AI_DISCLAIMER} AI는 법정 교육시간·교육내용 충족 여부를 확정하지 않습니다. 법령은 법령 DB의 검증된 조문과 일치할 때만 &lsquo;검증&rsquo;으로, 재해사례는 DB에서 선택한 사례만 &lsquo;DB 사례&rsquo;로 표시됩니다.
           </p>
+          {canEdit && <PendingProposalBar c={c} onLoad={(d, model) => setProposal({ result: d.result as EducationMaterial, model, instruction: "예약 작업 AI 초안" })} />}
           {canEdit && (
             <div className="flex flex-wrap gap-2">
               <Button

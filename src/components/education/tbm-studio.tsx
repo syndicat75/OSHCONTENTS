@@ -6,7 +6,8 @@ import { useParams } from "next/navigation";
 import { AlertTriangle, FileText, LayoutTemplate, Loader2, MessagesSquare, Save, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth/auth-provider";
 import { useBrands } from "@/lib/data/hooks";
-import { updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { clearPendingProposal, updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { PendingProposalBar } from "@/components/content/pending-proposal";
 import { markTemplateUsed, useTemplates } from "@/lib/data/templates";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { composeTbmPage } from "@/lib/design/education";
@@ -211,6 +212,7 @@ function StepSheet({ c, brand, canEdit, onNext }: { c: TbmContent; brand: BrandP
             <AlertTriangle className="mr-1 inline size-3.5 text-warning" />
             {AI_DISCLAIMER}
           </p>
+          {canEdit && <PendingProposalBar c={c} onLoad={(d, model) => setProposal({ result: d.result as TbmSheet, model, instruction: "예약 작업 AI 초안" })} />}
           {canEdit && (
             <Button onClick={async () => { const r = await gen.run("create"); if (r) setProposal(r); }} disabled={gen.busy || busy} data-testid="gen-tbm">
               {gen.busy ? <Loader2 className="animate-spin" /> : <Sparkles />} AI TBM 작성
@@ -240,6 +242,7 @@ function StepSheet({ c, brand, canEdit, onNext }: { c: TbmContent; brand: BrandP
                       await save(proposal.result, { ai: { model: proposal.model, instruction: proposal.instruction ?? "AI TBM 작성" } });
                       setDraft(proposal.result);
                       setProposal(null);
+                      if (c.pendingProposal) void clearPendingProposal(profile, c.id).catch(() => {});
                       notifySuccess("TBM 내용을 적용했습니다.", "내용을 검토한 뒤 [A4 양식 만들기]를 누르세요.");
                     })
                   }

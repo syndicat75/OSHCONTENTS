@@ -6,7 +6,8 @@ import { useParams } from "next/navigation";
 import { AlertTriangle, Download, FileText, LayoutTemplate, ListChecks, Loader2, Save, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth/auth-provider";
 import { useBrands } from "@/lib/data/hooks";
-import { loadContentOnce, updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { clearPendingProposal, loadContentOnce, updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { PendingProposalBar } from "@/components/content/pending-proposal";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { composeQuizPages } from "@/lib/design/education";
 import { QUIZ_STEPS, type QuizSet } from "@/lib/domain/education";
@@ -190,6 +191,7 @@ function StepQuestions({ c, brand, canEdit, onNext }: { c: QuizContent; brand: B
             <AlertTriangle className="mr-1 inline size-3.5 text-warning" />
             {AI_DISCLAIMER}
           </p>
+          {canEdit && <PendingProposalBar c={c} onLoad={(d, model) => setProposal({ result: d.result as QuizSet, model, instruction: "예약 작업 AI 초안" })} />}
           {canEdit && (
             <div className="flex flex-wrap gap-2">
               <Button onClick={async () => { const r = await gen.run("create"); if (r) setProposal(r); }} disabled={gen.busy || busy} data-testid="gen-quiz">
@@ -212,7 +214,7 @@ function StepQuestions({ c, brand, canEdit, onNext }: { c: QuizContent; brand: B
                 {proposal.result.ox.map((q, i) => <li key={`o${i}`}>{q.statement} (OX)</li>)}
               </ol>
               <div className="flex gap-2">
-                <Button size="sm" disabled={busy} data-testid="apply-quiz" onClick={() => act(async () => { await save(proposal.result, { ai: true, model: proposal.model, instruction: proposal.instruction ?? "AI 문제 출제" }); setDraft(proposal.result); setProposal(null); notifySuccess("문제를 적용했습니다."); })}>
+                <Button size="sm" disabled={busy} data-testid="apply-quiz" onClick={() => act(async () => { await save(proposal.result, { ai: true, model: proposal.model, instruction: proposal.instruction ?? "AI 문제 출제" }); setDraft(proposal.result); setProposal(null); if (c.pendingProposal) void clearPendingProposal(profile, c.id).catch(() => {}); notifySuccess("문제를 적용했습니다."); })}>
                   적용
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setProposal(null)}>

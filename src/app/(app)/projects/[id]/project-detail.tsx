@@ -20,7 +20,6 @@ import { useBrands } from "@/lib/data/hooks";
 import {
   duplicateProject,
   listVersions,
-  patchProject,
   pickVersioned,
   restoreVersion,
   saveVersion,
@@ -29,7 +28,7 @@ import {
   trashProject,
   updateProject,
 } from "@/lib/data/projects";
-import { REVIEWER_STATUSES, labelOf, PROJECT_STATUSES, CONTENT_TYPES } from "@/lib/domain/constants";
+import { labelOf, CONTENT_TYPES } from "@/lib/domain/constants";
 import type { Project, ProjectInput, ProjectVersion } from "@/lib/domain/types";
 import { describeError, notifyError, notifySuccess } from "@/lib/notify";
 import { formatDate } from "@/lib/utils";
@@ -38,7 +37,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -47,6 +45,7 @@ import { ProjectFields } from "@/components/projects/project-fields";
 import { OpenStudioButton, STUDIO_CONTENT_TYPES } from "@/components/webtoon/open-studio-button";
 import { SourceBanner } from "@/components/content/studio-shell";
 import { AiReviewPanel } from "@/components/review/ai-review";
+import { WorkflowPanel } from "@/components/review/workflow-panel";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: Date } | { kind: "error"; message: string };
 
@@ -97,7 +96,6 @@ export function ProjectDetail() {
   }, [project?.versionCount, loadVersions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canEdit = Boolean(project) && (can("project.updateAny") || (can("project.updateOwn") && project?.ownerId === profile.uid));
-  const canReview = can("project.review");
 
   // 자동 저장 (디바운스)
   React.useEffect(() => {
@@ -223,6 +221,7 @@ export function ProjectDetail() {
                 onChange={onChange}
                 brands={brands.data}
                 canApprove={can("project.approve")}
+                statusLocked
                 readOnly={!canEdit || project.deleted}
               />
             )}
@@ -231,7 +230,7 @@ export function ProjectDetail() {
 
         <div className="flex flex-col gap-6">
           {!project.deleted && <AiReviewPanel project={project} />}
-          {canReview && !project.deleted && <ReviewPanel project={project} />}
+          {!project.deleted && <WorkflowPanel project={project} />}
 
           <Card>
             <CardHeader>
@@ -396,44 +395,3 @@ function SaveIndicator({ state, editable }: { state: SaveState; editable: boolea
   }
 }
 
-function ReviewPanel({ project }: { project: Project }) {
-  const { profile, can } = useSession();
-  const [note, setNote] = React.useState(project.reviewNote ?? "");
-  const [busy, setBusy] = React.useState(false);
-
-  const setStatus = async (status: Project["status"]) => {
-    setBusy(true);
-    try {
-      await patchProject(profile, project.id, { status, reviewNote: note });
-      notifySuccess(`상태를 '${labelOf(PROJECT_STATUSES, status)}'(으)로 변경했습니다.`);
-    } catch (e) {
-      notifyError(e, "상태 변경 실패");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>검토 및 승인</CardTitle>
-        <CardDescription>검토 의견을 남기고 상태를 변경합니다. AI 검토 결과는 참고용이며 승인 여부는 담당자가 결정합니다.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} placeholder="검토 의견" aria-label="검토 의견" />
-        <div className="flex flex-wrap gap-2">
-          {REVIEWER_STATUSES.map((s) => (
-            <Button key={s} size="sm" variant={s === "revisionRequested" ? "outline" : "secondary"} disabled={busy} onClick={() => setStatus(s)}>
-              {labelOf(PROJECT_STATUSES, s)}
-            </Button>
-          ))}
-          {can("project.approve") && (
-            <Button size="sm" disabled={busy} onClick={() => setStatus("approved")}>
-              승인
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}

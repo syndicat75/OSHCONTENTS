@@ -39,6 +39,7 @@ import { ContentTypeIcon } from "@/components/projects/content-type-icon";
 import { SingleBarChart } from "./charts";
 import { MiniCalendar } from "./mini-calendar";
 import { SafetyCards } from "./safety-cards";
+import { UpcomingEvents } from "./upcoming-events";
 
 const IN_PROGRESS = ["planning", "inProgress", "revisionRequested"];
 const DONE = ["approved", "completed"];
@@ -210,7 +211,7 @@ export function DashboardView() {
         <Card className="lg:col-span-2 xl:col-span-1">
           <CardHeader>
             <CardTitle>콘텐츠 제작 캘린더</CardTitle>
-            <CardDescription>제작 예정일 기준 · 전체 캘린더는 6단계</CardDescription>
+            <CardDescription>제작 예정일 기준 · <Link href="/calendar" className="text-primary hover:underline">전체 캘린더</Link></CardDescription>
           </CardHeader>
           <CardContent>
             <MiniCalendar projects={projects} />
@@ -236,6 +237,7 @@ export function DashboardView() {
             </ul>
           </CardContent>
         </Card>
+        <UpcomingEvents projects={projects} />
         <SafetyCards />
       </div>
 

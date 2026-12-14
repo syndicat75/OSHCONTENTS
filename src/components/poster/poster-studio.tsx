@@ -33,6 +33,8 @@ import { ExportPanel } from "@/components/content/export-panel";
 import { AiEditPanel, type FieldChange } from "@/components/content/ai-edit-panel";
 import { listToText, textToList, useContentStudio } from "@/components/content/use-content-studio";
 import { AI_DISCLAIMER } from "@/components/webtoon/context";
+import { PendingProposalBar } from "@/components/content/pending-proposal";
+import { clearPendingProposal } from "@/lib/data/content";
 
 const EMPTY_COPY: PosterCopy = { title: "", subtitle: "", slogan: "", rules: [], causes: [], body: "", imagePrompt: "" };
 
@@ -187,6 +189,7 @@ function StepCopy({ c, brand, canEdit, onNext }: { c: PosterContent; brand: Bran
           <CardDescription>AI가 제목·부제목·슬로건·안전수칙·이미지 설명을 제안합니다. 제안은 [적용]해야 반영됩니다.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {canEdit && <PendingProposalBar c={c} onLoad={(d, model) => setProposal({ copy: d.copy as PosterCopy, model })} />}
           {canEdit && (
             <Button onClick={generate} disabled={Boolean(busy)} data-testid="gen-copy">
               {busy === "ai" ? <Loader2 className="animate-spin" /> : <Sparkles />} AI 문구 제안 받기
@@ -213,6 +216,7 @@ function StepCopy({ c, brand, canEdit, onNext }: { c: PosterContent; brand: Bran
                     setVerified(false);
                     await save(proposal.copy, { generatedBy: "ai", model: proposal.model, verified: false, revisions: c.copyMeta?.revisions ?? [] }, false);
                     setProposal(null);
+                    if (c.pendingProposal) void clearPendingProposal(profile, c.id).catch(() => {});
                   }}
                   data-testid="apply-copy"
                 >

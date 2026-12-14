@@ -412,7 +412,7 @@ try {
     await page.reload();
     await page.getByTestId("review-item").first().waitFor();
     assert((await page.getByTestId("review-item").filter({ hasText: "한글 오탈자" }).getByTestId("review-decision").inputValue()) === "fixed", "처리 상태가 저장되지 않음");
-    await page.goto(`${BASE}/reviews`);
+    await page.goto(`${BASE}/reviews?tab=ai`);
     await page.getByTestId("review-row").first().waitFor();
   });
 

@@ -4,6 +4,7 @@
  *  - POST /v1/responses           : JSON Schema 이름(source_analysis / webtoon_story / 3단계 콘텐츠(mock-content.mjs) / 기타)에 맞는 응답
  *  - POST /v1/images/generations  : 파란색 PNG
  *  - POST /v1/images/edits        : 마스크가 있으면 빨간색(부분 수정), 없으면 초록색(참조 기반 생성)
+ *  - GET  /v1/organization/costs  : 관리자 키 Costs API(6단계 실제 비용 카드) — 1.25 + 0.5 USD
  */
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -99,6 +100,19 @@ export function startMockOpenAI(port = 3199) {
         const size = String(form.get("size"));
         log.push({ path: req.url, images, hasMask, size, prompt: String(form.get("prompt")) });
         return send(200, { created: Date.now(), data: [{ b64_json: (await png(size, hasMask ? COLORS.edit : COLORS.reference)).toString("base64") }] });
+      }
+      if (req.method === "GET" && req.url.startsWith("/v1/organization/costs")) {
+        log.push({ path: "/v1/organization/costs", auth: req.headers.authorization ?? "" });
+        if (req.headers.authorization !== "Bearer sk-admin-mock-e2e") return send(401, { error: { message: "invalid admin key" } });
+        const day = Math.floor(Date.now() / 86_400_000) * 86_400;
+        return send(200, {
+          object: "page",
+          data: [
+            { object: "bucket", start_time: day, end_time: day + 86_400, results: [{ object: "organization.costs.result", amount: { value: 1.25, currency: "usd" }, line_item: "Responses API" }, { object: "organization.costs.result", amount: { value: 0.5, currency: "usd" }, line_item: "Image models" }] },
+          ],
+          has_more: false,
+          next_page: null,
+        });
       }
       send(404, { error: { message: `mock: ${req.method} ${req.url} 미지원` } });
     } catch (e) {

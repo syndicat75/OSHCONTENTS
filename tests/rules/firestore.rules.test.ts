@@ -447,3 +447,72 @@ describe("5단계: 교육 콘텐츠", () => {
     await assertFails(setDoc(doc(db("creator"), "designTemplates", "tp-quiz"), template("creator", { kind: "quiz" })));
   });
 });
+
+const calEvent = (ownerId: string, extra: Record<string, unknown> = {}) => ({
+  orgId: ORG, ownerId, ownerName: ownerId, title: "신규 안전보건 웹툰 기획", type: "planning", date: "2026-12-07", time: "",
+  note: "", projectId: null,
+  recurrence: { freq: "weekly", interval: 1, byWeekday: [1], monthlyMode: "date", nth: 1, until: "" },
+  exdates: [], reminders: [1440], hasReminders: true, deleted: false, updatedBy: ownerId, ...extra,
+});
+
+describe("6단계: 운영 자동화", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const a = ctx.firestore();
+      await setDoc(doc(a, "calendarEvents", "ev1"), calEvent("creator"));
+      await setDoc(doc(a, "schedules", "s1"), { orgId: ORG, ownerId: "creator", kind: "intel.collect", enabled: true });
+      await setDoc(doc(a, "jobs", "j1"), { orgId: ORG, ownerId: "creator", status: "queued" });
+      await setDoc(doc(a, "approvalRecords", "ar1"), { orgId: ORG, projectId: "p-creator", action: "approve", uid: "manager" });
+      await setDoc(doc(a, "notifications", "n1"), { orgId: ORG, uid: "creator", title: "알림", read: false });
+      await setDoc(doc(a, "pushSubscriptions", "ps1"), { orgId: ORG, uid: "creator", endpoint: "https://push.example/x" });
+    });
+  });
+
+  it("캘린더 일정: 제작자 등록, 본인·관리자만 수정, 검증 실패 거부", async () => {
+    await assertSucceeds(getDoc(doc(db("viewer"), "calendarEvents", "ev1")));
+    await assertFails(getDoc(doc(db("outsider"), "calendarEvents", "ev1")));
+    await assertSucceeds(setDoc(doc(db("creator"), "calendarEvents", "ev2"), calEvent("creator")));
+    await assertFails(setDoc(doc(db("viewer"), "calendarEvents", "ev3"), calEvent("viewer")));
+    await assertFails(setDoc(doc(db("reviewer"), "calendarEvents", "ev3"), calEvent("reviewer")));
+    // 날짜·유형·시간·알림 플래그 검증
+    await assertFails(setDoc(doc(db("creator"), "calendarEvents", "ev4"), calEvent("creator", { date: "2026/12/07" })));
+    await assertFails(setDoc(doc(db("creator"), "calendarEvents", "ev4"), calEvent("creator", { type: "party" })));
+    await assertFails(setDoc(doc(db("creator"), "calendarEvents", "ev4"), calEvent("creator", { time: "25:00" })));
+    await assertFails(setDoc(doc(db("creator"), "calendarEvents", "ev4"), calEvent("creator", { hasReminders: false })));
+    await assertFails(setDoc(doc(db("creator"), "calendarEvents", "ev4"), calEvent("creator", { recurrence: { freq: "hourly", interval: 1, byWeekday: [] } })));
+    await assertSucceeds(updateDoc(doc(db("creator"), "calendarEvents", "ev1"), { title: "변경", updatedBy: "creator" }));
+    await assertFails(updateDoc(doc(db("creator2"), "calendarEvents", "ev1"), { title: "남의 일정", updatedBy: "creator2" }));
+    await assertSucceeds(updateDoc(doc(db("manager"), "calendarEvents", "ev1"), { deleted: true, updatedBy: "manager" }));
+    await assertFails(updateDoc(doc(db("creator"), "calendarEvents", "ev1"), { ownerId: "creator2", updatedBy: "creator" }));
+    await assertFails(deleteDoc(doc(db("creator"), "calendarEvents", "ev1")));
+  });
+
+  it("예약 작업·작업 큐: 제작자 이상 열람, 클라이언트 쓰기 금지", async () => {
+    await assertSucceeds(getDoc(doc(db("creator"), "schedules", "s1")));
+    await assertSucceeds(getDoc(doc(db("manager"), "jobs", "j1")));
+    await assertFails(getDoc(doc(db("viewer"), "jobs", "j1")));
+    await assertFails(getDoc(doc(db("outsider"), "schedules", "s1")));
+    await assertFails(setDoc(doc(db("admin"), "schedules", "s2"), { orgId: ORG, ownerId: "admin", kind: "intel.collect" }));
+    await assertFails(updateDoc(doc(db("admin"), "jobs", "j1"), { status: "canceled" }));
+  });
+
+  it("승인 이력: 서버만 기록, 구성원 열람", async () => {
+    await assertSucceeds(getDoc(doc(db("viewer"), "approvalRecords", "ar1")));
+    await assertFails(setDoc(doc(db("manager"), "approvalRecords", "ar2"), { orgId: ORG, projectId: "p-creator", action: "approve", uid: "manager" }));
+    await assertFails(updateDoc(doc(db("admin"), "approvalRecords", "ar1"), { action: "reopen" }));
+  });
+
+  it("알림: 본인만 열람, 읽음 표시만 변경", async () => {
+    await assertSucceeds(getDoc(doc(db("creator"), "notifications", "n1")));
+    await assertFails(getDoc(doc(db("admin"), "notifications", "n1")));
+    await assertSucceeds(updateDoc(doc(db("creator"), "notifications", "n1"), { read: true, readAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db("creator"), "notifications", "n1"), { title: "위조" }));
+    await assertFails(setDoc(doc(db("creator"), "notifications", "n2"), { orgId: ORG, uid: "creator", title: "x", read: false }));
+    await assertSucceeds(getDocs(query(collection(db("creator"), "notifications"), where("uid", "==", "creator"))));
+  });
+
+  it("Web Push 구독 정보는 클라이언트 접근 금지", async () => {
+    await assertFails(getDoc(doc(db("creator"), "pushSubscriptions", "ps1")));
+    await assertFails(setDoc(doc(db("creator"), "pushSubscriptions", "ps2"), { orgId: ORG, uid: "creator" }));
+  });
+});

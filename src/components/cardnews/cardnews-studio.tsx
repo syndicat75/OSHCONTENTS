@@ -7,7 +7,8 @@ import { AlertTriangle, GalleryHorizontalEnd, ImagePlus, LayoutTemplate, Loader2
 import { useSession } from "@/lib/auth/auth-provider";
 import { apiFetch } from "@/lib/api-client";
 import { useBrands } from "@/lib/data/hooks";
-import { updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { clearPendingProposal, updateContent, useContent, useProjectDoc } from "@/lib/data/content";
+import { PendingProposalBar } from "@/components/content/pending-proposal";
 import { markTemplateUsed, useTemplates } from "@/lib/data/templates";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { cardSize, composeCardPages, readTextSlots, slotImage, splitBullets } from "@/lib/design/compose";
@@ -191,6 +192,7 @@ function StepCopy({ c, brand, canEdit, onNext }: { c: CardnewsContent; brand: Br
           <CardDescription>AI가 페이지별 제목·본문·항목·이미지 설명을 제안합니다. 제안은 [적용]해야 반영되고, 이후 각 페이지를 고치거나 개별로 다시 생성할 수 있습니다.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {canEdit && <PendingProposalBar c={c} onLoad={(d, model) => setProposal({ copy: d.copy as CardCopy[], model, countMatches: Boolean(d.countMatches) })} />}
           {canEdit && (
             <Button onClick={generate} disabled={Boolean(busy)} data-testid="gen-copy">
               {busy === "ai" ? <Loader2 className="animate-spin" /> : <Sparkles />} AI 전체 페이지 구성 받기
@@ -217,6 +219,7 @@ function StepCopy({ c, brand, canEdit, onNext }: { c: CardnewsContent; brand: Br
                     setVerified(false);
                     if (await save(proposal.copy, { generatedBy: "ai", model: proposal.model }, false)) notifySuccess("AI 구성을 적용했습니다.", "내용을 확인한 뒤 [디자인에 반영]하세요.");
                     setProposal(null);
+                    if (c.pendingProposal) void clearPendingProposal(profile, c.id).catch(() => {});
                   }}
                   data-testid="apply-copy"
                 >

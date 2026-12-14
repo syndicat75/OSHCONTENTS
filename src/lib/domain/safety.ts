@@ -581,6 +581,8 @@ export interface ContentPlan {
   duplicateCheckedAt: string;
   duplicateDecision: { value: DuplicateDecision; targetId: string; targetTitle: string; note: string } | null;
   topicId: string | null;
+  /** 6단계: 예약 작업(정기 주제 추천)으로 생성된 경우 */
+  origin?: { scheduleId: string | null; jobId: string; model: string } | null;
   deleted: boolean;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;

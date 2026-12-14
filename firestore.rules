@@ -429,9 +429,9 @@ service cloud.firestore {
       allow delete: if inOrg(resource.data.orgId) && isManager();
     }
 
-    // ---------- 5~6단계 자산 (공통 규칙, 해당 단계에서 전용 규칙으로 세분화) ----------
+    // ---------- 5단계 자산 (공통 규칙) ----------
     function isAssetCollection(c) {
-      return c in ['educationMaterials', 'ebooks', 'publishingPackages', 'calendarEvents'];
+      return c in ['educationMaterials', 'ebooks', 'publishingPackages'];
     }
 
     match /{assetCollection}/{docId} {
@@ -442,18 +442,67 @@ service cloud.firestore {
       allow delete: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isManager();
     }
 
-    match /approvalRecords/{id} {
-      allow read: if inOrg(resource.data.orgId);
-      allow create: if active() && isReviewerUp()
-        && request.resource.data.orgId == me().orgId
-        && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+    // ---------- 6단계: 운영 자동화 ----------
+    // 콘텐츠 캘린더: 구성원 열람, 제작자 이상 등록, 본인(관리자는 전체) 수정·휴지통
+    function validCalendarEvent(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.type in ['planning', 'production', 'review', 'publish', 'training', 'campaign', 'lawEffective', 'seasonal', 'other']
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.time is string && d.time.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')
+        && d.note is string && d.note.size() <= 2000
+        && d.recurrence is map
+        && d.recurrence.freq in ['none', 'daily', 'weekly', 'monthly', 'yearly']
+        && d.recurrence.interval is int && d.recurrence.interval >= 1 && d.recurrence.interval <= 99
+        && d.recurrence.byWeekday is list && d.recurrence.byWeekday.size() <= 7
+        && d.exdates is list && d.exdates.size() <= 200
+        && d.reminders is list && d.reminders.size() <= 5
+        && d.hasReminders == (d.reminders.size() > 0)
+        && d.deleted is bool;
     }
 
+    match /calendarEvents/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && request.resource.data.deleted == false
+        && validCalendarEvent(request.resource.data);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys()
+        && ownerOrManager(resource.data)
+        && validCalendarEvent(request.resource.data)
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 예약 작업·작업 큐: 서버 API(권한·비용 동의 검증)만 기록, 구성원(제작자 이상)은 조회
+    match /schedules/{id} {
+      allow read: if inOrg(resource.data.orgId) && hasRole(['superAdmin', 'contentManager', 'creator']);
+      allow write: if false;
+    }
+    match /jobs/{id} {
+      allow read: if inOrg(resource.data.orgId) && hasRole(['superAdmin', 'contentManager', 'creator']);
+      allow write: if false;
+    }
+
+    // 승인 이력: 서버 API(/api/projects/{id}/workflow)만 기록, 위·변조 방지
+    match /approvalRecords/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow write: if false;
+    }
+
+    // 알림: 본인 것만 열람, 읽음 표시만 변경. 생성은 서버만
     match /notifications/{id} {
       allow read: if active() && resource.data.uid == request.auth.uid;
-      allow update: if active() && resource.data.uid == request.auth.uid && changed().hasOnly(['read', 'readAt']);
+      allow update: if active() && resource.data.uid == request.auth.uid
+        && changed().hasOnly(['read', 'readAt'])
+        && request.resource.data.read is bool;
       allow create, delete: if false;
+    }
+
+    // Web Push 구독 정보: 서버만 접근(엔드포인트·키 보호)
+    match /pushSubscriptions/{id} {
+      allow read, write: if false;
+    }
+    match /systemStatus/{id} {
+      allow read: if active() && isManager();
+      allow write: if false;
     }
 
     // ---------- 서버 전용 기록 ----------
