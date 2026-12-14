@@ -1,6 +1,7 @@
 "use client";
 
 import { firebase } from "@/lib/firebase/client";
+import { describePlatformError } from "@/lib/platform-errors";
 
 export class ClientApiError extends Error {
   constructor(
@@ -39,7 +40,10 @@ export async function apiFetch<T>(path: string, init: RequestInit & { json?: unk
   }
   if (!res.ok) {
     const err = (data as { error?: { code: string; message: string; hint?: string } } | null)?.error;
-    throw new ClientApiError(res.status, err?.code ?? "HTTP_" + res.status, err?.message ?? `요청 실패 (${res.status})`, err?.hint);
+    if (err) throw new ClientApiError(res.status, err.code, err.message, err.hint);
+    const platform = describePlatformError(res.status, res.headers.get("x-vercel-error"), res.headers.get("x-vercel-id"));
+    throw new ClientApiError(res.status, platform.code, platform.message, platform.hint);
   }
   return data as T;
 }
+

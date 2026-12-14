@@ -102,5 +102,15 @@ Firebase 로그인은 되었지만 서버가 사용자 정보를 확인하지 �
 | Firestore 데이터베이스가 아직 만들어지지 않았습니다 | Firestore 미생성 | Firebase 콘솔 → Firestore Database → 데이터베이스 만들기, 규칙·인덱스 배포 |
 | Firestore에 접근할 권한이 없습니다 | 다른 프로젝트의 서비스 계정, Firestore API 비활성 | 같은 프로젝트의 서비스 계정 사용, Firestore 생성 후 몇 분 대기 |
 | 웹 앱과 서버가 서로 다른 Firebase 프로젝트 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` ≠ `FIREBASE_ADMIN_PROJECT_ID` | 같은 프로젝트 값으로 맞추고 재배포 |
+| 서버 함수가 비정상 종료되었습니다 (500, FUNCTION_INVOCATION_FAILED) / 요청 실패 (500) | 서버 함수가 앱 코드 밖에서 중단됨 | 아래 `/api/health?check=1` 결과와 Vercel → 프로젝트 → **Logs**의 해당 시각 오류 확인 |
+| 서버 응답 시간이 초과되었습니다 (504) | 서버가 Firebase에 연결하지 못함 | 서비스 계정 값·Firestore 생성 여부 확인 |
+
+**서버 연결 직접 점검:** 배포 주소 뒤에 `/api/health?check=1`을 열면 서버가 실제로 Firebase에 인증·접속되는지 점검합니다(값은 표시되지 않음).
+
+- `firebaseAdmin.sameProjectAsClient: false` → 웹 설정과 서버 설정이 서로 다른 프로젝트
+- `firebaseAdmin.privateKeyLooksValid: false` → 비공개 키 값이 잘림·형식 오류
+- `serverCheck.credential.ok: false` → 서비스 계정 인증 실패(`code`·`hint` 참고)
+- `serverCheck.firestore.ok: false` → Firestore 미생성 또는 권한 문제(`code`·`hint` 참고)
+- 둘 다 `ok: true`인데 로그인이 실패하면 Vercel Logs의 오류 내용을 확인하세요.
 
 `/api/health`에서 `firebaseAdmin.configured`가 `false`이면 `missing`에 빠진 변수 이름이 나옵니다. 환경변수를 바꾼 뒤에는 **반드시 재배포**해야 반영됩니다(`NEXT_PUBLIC_*`는 빌드 시 포함).

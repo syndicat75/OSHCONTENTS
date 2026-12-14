@@ -51,7 +51,7 @@ export function ErrorScreen({ message, hint, onRetry, onSignOut }: { message: st
         <p className="mb-6 text-xs text-muted-foreground" data-testid="error-hint">
           {hint ? `해결 방법: ${hint}` : "서버 환경변수(Firebase Admin) 설정, 네트워크 상태를 확인하세요. 반복되면 관리자에게 문의하세요."}
         </p>
-        <p className="mb-6 text-[11px] text-muted-foreground">관리자는 배포 주소의 /api/health에서 서버 설정 상태를 확인할 수 있습니다.</p>
+        <p className="mb-6 text-[11px] text-muted-foreground">관리자는 배포 주소의 /api/health?check=1 에서 서버의 Firebase 연결 상태를 직접 점검할 수 있습니다.</p>
         <div className="flex justify-center gap-2">
           {onRetry && <Button onClick={onRetry}>다시 시도</Button>}
           {onSignOut && (
