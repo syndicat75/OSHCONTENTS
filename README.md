@@ -5,6 +5,7 @@
 - 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
 - 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토)·5단계(교육자료·TBM·퀴즈·전자책)·6단계(캘린더·예약 제작·알림·승인·통계·비용 관리) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
 - 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+- **운영 전 관리자가 해야 할 설정·확인 목록**: [SETUP_CHECKLIST.md](SETUP_CHECKLIST.md)
 
 > ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
 
