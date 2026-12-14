@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (auth.status === "unconfigured") return <SetupRequired missing={auth.missingConfig} />;
   if (auth.status === "error")
-    return <ErrorScreen message={auth.error ?? ""} onRetry={() => window.location.reload()} onSignOut={() => void auth.signOut()} />;
+    return <ErrorScreen message={auth.error ?? ""} hint={auth.errorHint} onRetry={() => window.location.reload()} onSignOut={() => void auth.signOut()} />;
   if (auth.status !== "signedIn" || !auth.profile) return <FullScreenLoader />;
 
   const toggle = () => {

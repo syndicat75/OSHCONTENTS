@@ -81,6 +81,10 @@ const browser = await chromium.launch();
 try {
   await waitForServer();
   console.log("dev 서버 준비 완료");
+  // 첫 컴파일이 느려(Turbopack, 캐시 없음) 주요 화면을 미리 요청해 둔다
+  for (const path of ["/login", "/dashboard", "/projects", "/brands", "/settings", "/analytics"]) {
+    await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(180_000) }).catch(() => {});
+  }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ko-KR" });
   const page = await ctx.newPage();
   const consoleErrors = [];
@@ -99,8 +103,8 @@ try {
   }
 
   await step("미인증 접근 시 로그인 화면으로 이동", async () => {
-    await page.goto(`${BASE}/dashboard`);
-    await page.waitForURL("**/login", { timeout: 60000 });
+    await page.goto(`${BASE}/dashboard`, { timeout: 180_000 });
+    await page.waitForURL("**/login", { timeout: 120_000 });
   });
 
   await step("최고관리자 회원가입 → 대시보드", async () => {
@@ -346,6 +350,27 @@ try {
     await mp.getByRole("dialog").getByText("콘텐츠 제작 이력").waitFor();
     await mp.screenshot({ path: `${SHOTS}/06-mobile-menu.png` });
     await m.close();
+  });
+
+  await step("로그인 후 서버 확인 실패 시 원인·해결 방법 표시(무반응 방지)", async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "ko-KR" });
+    const p = await c.newPage();
+    // 배포 설정 오류(Firestore 미생성)를 흉내: /api/me만 503으로 응답
+    await p.route("**/api/me", (r) =>
+      r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "FIRESTORE_NOT_CREATED", message: "Firestore 데이터베이스가 아직 만들어지지 않았습니다.", hint: "Firebase 콘솔에서 생성하세요." } }) }),
+    );
+    await p.goto(`${BASE}/login`);
+    await p.getByLabel("이메일").fill("admin@test.local");
+    await p.getByLabel("비밀번호").fill("Passw0rd!23");
+    await p.getByRole("button", { name: "로그인", exact: true }).click();
+    await p.getByTestId("error-message").getByText("Firestore 데이터베이스가 아직").waitFor();
+    await p.getByTestId("error-hint").getByText("Firebase 콘솔에서 생성하세요.").waitFor();
+    await p.screenshot({ path: `${SHOTS}/08-login-server-error.png` });
+    // 설정이 고쳐지면 [다시 시도]로 정상 진입
+    await p.unroute("**/api/me");
+    await p.getByRole("button", { name: "다시 시도" }).click();
+    await p.waitForURL("**/dashboard");
+    await c.close();
   });
 
   shotPage = page;

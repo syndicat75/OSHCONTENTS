@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse, connection } from "next/server";
 import { ZodError } from "zod";
 import { AdminNotConfiguredError } from "./firebase-admin";
+import { classifyInfraError } from "@/lib/infra-errors";
 
 /**
  * API 오류: 사용자에게 원인(message)과 해결 방법(hint)을 함께 전달한다.
@@ -49,6 +50,11 @@ export function errorResponse(e: unknown): NextResponse<ApiErrorBody> {
       },
       { status: 503 },
     );
+  }
+  const infra = classifyInfraError(e);
+  if (infra) {
+    console.error(`[api] ${infra.code}`, e);
+    return NextResponse.json({ error: { code: infra.code, message: infra.message, hint: infra.hint } }, { status: infra.status });
   }
   console.error("[api] unexpected error", e);
   return NextResponse.json(

@@ -10,6 +10,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { firebase } from "@/lib/firebase/client";
 import { missingFirebaseConfig } from "@/lib/firebase/config";
 import { apiFetch } from "@/lib/api-client";
+import { describeError } from "@/lib/notify";
 import { can, type Permission } from "./roles";
 import type { UserProfile } from "@/lib/domain/types";
 
@@ -19,6 +20,8 @@ interface AuthState {
   profile: UserProfile | null;
   missingConfig: string[];
   error: string | null;
+  /** 오류 해결 방법(서버 응답의 hint) */
+  errorHint: string | null;
   pendingAdminVerification: boolean;
   can: (p: Permission) => boolean;
   signOut: () => Promise<void>;
@@ -34,6 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<User | null>(null);
   const [profile, setProfile] = React.useState<UserProfile | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [errorHint, setErrorHint] = React.useState<string | null>(null);
   const [pendingAdminVerification, setPending] = React.useState(false);
   const bootstrapped = React.useRef<string | null>(null);
 
@@ -59,6 +63,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (bootstrapped.current === u.uid) return;
       bootstrapped.current = u.uid;
+      // 서버 확인(/api/me) 동안 로딩 표시(로그인 버튼이 무반응처럼 보이지 않게)
+      setStatus("loading");
       try {
         await bootstrap();
         // 역할 변경 등 프로필 변경을 실시간 반영
@@ -67,10 +73,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (snap.exists()) setProfile({ uid: snap.id, ...(snap.data() as Omit<UserProfile, "uid">) });
         });
         setError(null);
+        setErrorHint(null);
         setStatus("signedIn");
       } catch (e) {
         bootstrapped.current = null;
-        setError(e instanceof Error ? e.message : String(e));
+        const d = describeError(e);
+        setError(d.message);
+        setErrorHint(d.hint ?? null);
         setStatus("error");
       }
     });
@@ -87,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profile,
       missingConfig,
       error,
+      errorHint,
       pendingAdminVerification,
       can: (p) => can(profile?.role, p),
       signOut: async () => {
@@ -94,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       refreshProfile: bootstrap,
     }),
-    [status, user, profile, missingConfig, error, pendingAdminVerification, bootstrap],
+    [status, user, profile, missingConfig, error, errorHint, pendingAdminVerification, bootstrap],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

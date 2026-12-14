@@ -86,3 +86,21 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 - [ ] (`CRON_SECRET` 설정 시) 다음 날 09:00 이후 [콘텐츠 캘린더·예약 → 예약 작업]에서 크론 실행 기록 확인
 - [ ] (VAPID 설정 시) PC·안드로이드·iPhone에서 [알림 → 테스트 알림] 수신 확인 — iPhone·iPad(iOS 16.4+)는 Safari [공유 → 홈 화면에 추가]로 설치한 앱에서만 가능
 - [ ] (`OPENAI_ADMIN_KEY` 설정 시) 실제 비용 카드 금액이 OpenAI 대시보드와 맞는지
+
+---
+
+## 7. 문제 해결
+
+### 로그인 후 "초기화 중 오류가 발생했습니다"가 나올 때
+Firebase 로그인은 되었지만 서버가 사용자 정보를 확인하지 못한 경우입니다. 화면에 나온 **해결 방법**을 따르세요. 대표적인 원인은 아래와 같습니다.
+
+| 화면 메시지 | 원인 | 해결 |
+|---|---|---|
+| Firebase Admin 서비스 계정 환경변수… | `FIREBASE_ADMIN_*` 누락 | 서비스 계정 JSON 값 3개 입력 후 재배포 |
+| 비공개 키 형식이 올바르지 않습니다 | `FIREBASE_ADMIN_PRIVATE_KEY` 형식 오류 | `-----BEGIN PRIVATE KEY-----`부터 끝까지 전체, 줄바꿈은 `\n` |
+| 서비스 계정으로 인증하지 못했습니다 | 키 삭제·이메일과 키 불일치 | 새 비공개 키 발급 후 3개 값을 같은 JSON으로 다시 입력 |
+| Firestore 데이터베이스가 아직 만들어지지 않았습니다 | Firestore 미생성 | Firebase 콘솔 → Firestore Database → 데이터베이스 만들기, 규칙·인덱스 배포 |
+| Firestore에 접근할 권한이 없습니다 | 다른 프로젝트의 서비스 계정, Firestore API 비활성 | 같은 프로젝트의 서비스 계정 사용, Firestore 생성 후 몇 분 대기 |
+| 웹 앱과 서버가 서로 다른 Firebase 프로젝트 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` ≠ `FIREBASE_ADMIN_PROJECT_ID` | 같은 프로젝트 값으로 맞추고 재배포 |
+
+`/api/health`에서 `firebaseAdmin.configured`가 `false`이면 `missing`에 빠진 변수 이름이 나옵니다. 환경변수를 바꾼 뒤에는 **반드시 재배포**해야 반영됩니다(`NEXT_PUBLIC_*`는 빌드 시 포함).

@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FullScreenLoader, SetupRequired } from "@/components/layout/status-screens";
+import { ErrorScreen, FullScreenLoader, SetupRequired } from "@/components/layout/status-screens";
 
 export function LoginView() {
   const auth = useAuth();
@@ -37,6 +37,9 @@ export function LoginView() {
 
   if (auth.status === "unconfigured") return <SetupRequired missing={auth.missingConfig} />;
   if (auth.status === "loading") return <FullScreenLoader />;
+  // Firebase 로그인은 되었지만 서버 프로필 확인(/api/me)이 실패한 경우: 원인과 해결 방법을 보여 준다
+  if (auth.status === "error")
+    return <ErrorScreen message={auth.error ?? ""} hint={auth.errorHint} onRetry={() => window.location.reload()} onSignOut={() => void auth.signOut()} />;
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);

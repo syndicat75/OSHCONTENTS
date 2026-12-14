@@ -41,16 +41,17 @@ export function SetupRequired({ missing }: { missing: string[] }) {
   );
 }
 
-export function ErrorScreen({ message, onRetry, onSignOut }: { message: string; onRetry?: () => void; onSignOut?: () => void }) {
+export function ErrorScreen({ message, hint, onRetry, onSignOut }: { message: string; hint?: string | null; onRetry?: () => void; onSignOut?: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-lg rounded-xl border bg-card p-8 text-center shadow-sm">
         <AlertTriangle className="mx-auto mb-3 size-10 text-destructive" />
         <h1 className="mb-2 text-lg font-bold">초기화 중 오류가 발생했습니다</h1>
-        <p className="mb-1 text-sm">{message}</p>
-        <p className="mb-6 text-xs text-muted-foreground">
-          서버 환경변수(Firebase Admin) 설정, 네트워크 상태를 확인하세요. 반복되면 관리자에게 문의하세요.
+        <p className="mb-1 text-sm" data-testid="error-message">{message || "서버에서 사용자 정보를 확인하지 못했습니다."}</p>
+        <p className="mb-6 text-xs text-muted-foreground" data-testid="error-hint">
+          {hint ? `해결 방법: ${hint}` : "서버 환경변수(Firebase Admin) 설정, 네트워크 상태를 확인하세요. 반복되면 관리자에게 문의하세요."}
         </p>
+        <p className="mb-6 text-[11px] text-muted-foreground">관리자는 배포 주소의 /api/health에서 서버 설정 상태를 확인할 수 있습니다.</p>
         <div className="flex justify-center gap-2">
           {onRetry && <Button onClick={onRetry}>다시 시도</Button>}
           {onSignOut && (
