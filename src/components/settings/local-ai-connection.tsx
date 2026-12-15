@@ -153,6 +153,8 @@ function keyWarning(apiKey: string, baseUrl: string): string | null {
   if (!k || baseUrl.trim()) return null;
   if (k.startsWith("sk-ant-")) return "Anthropic(Claude) 키로 보입니다. 이 앱은 OpenAI 호환 API만 연결합니다. OpenAI 키이거나, 키를 발급한 서비스의 OpenAI 호환 주소가 필요합니다.";
   if (k.startsWith("AIza")) return "Google(Gemini) 키로 보입니다. OpenAI 키가 아니면 키를 발급한 서비스의 OpenAI 호환 주소를 입력해야 합니다.";
+  // sk-or-v1-, sk-br-v1- 처럼 "sk-영문2자-v숫자-" 형식은 OpenAI가 아닌 중계(게이트웨이) 서비스의 키
+  if (/^sk-[a-z]{2}-v\d+-/i.test(k)) return "OpenAI 키가 아니라 AI 중계(게이트웨이) 서비스의 키 형식입니다. 키를 발급한 곳에서 API 주소(Base URL)를 받아 입력해야 연결됩니다.";
   if (!k.startsWith("sk-")) return "OpenAI 키는 보통 sk-로 시작합니다. 다른 서비스의 키라면 그 서비스의 API 주소를 입력해야 연결됩니다.";
   return null;
 }
