@@ -4,6 +4,7 @@ import OpenAI from "openai";
 import { ApiError, handler, readJson } from "@/server/api";
 import { requirePermission } from "@/server/auth";
 import { requireLocalConfigFile } from "@/server/local-config";
+import { classifyModel } from "@/lib/ai/presets";
 
 const Body = z.object({
   baseUrl: z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(500)]).optional(),
@@ -31,12 +32,10 @@ export const POST = handler(async (req: Request) => {
     for await (const m of api.models.list()) {
       if (typeof m?.id !== "string") continue;
       ids.push(m.id);
-      // 일부 서비스(유진GPT 등)는 output_modalities로 모델 종류를 알려 준다. 없으면 구분하지 않음
-      const out = (m as unknown as { output_modalities?: unknown }).output_modalities;
-      if (Array.isArray(out)) {
-        if (out.includes("text")) text.add(m.id);
-        if (out.includes("image")) image.add(m.id);
-      }
+      // 서비스가 output_modalities를 주면 그것으로, 없으면 이름으로 텍스트·이미지 모델을 구분
+      const kind = classifyModel(m.id, (m as unknown as { output_modalities?: unknown }).output_modalities);
+      if (kind.text) text.add(m.id);
+      if (kind.image) image.add(m.id);
       if (ids.length >= 500) break;
     }
     return NextResponse.json({ models: [...new Set(ids)].sort(), textModels: [...text].sort(), imageModels: [...image].sort() });

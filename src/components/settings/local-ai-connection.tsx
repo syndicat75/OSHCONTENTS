@@ -82,7 +82,8 @@ export function LocalAiConnectionCard({ onSaved }: { onSaved: () => void }) {
       else {
         notifySuccess(`모델 ${r.models.length}개를 불러왔습니다. 사용할 모델을 고르세요.`);
         const textList = kt.text.length ? kt.text : r.models;
-        if (!textModel || !r.models.includes(textModel)) setTextModel(textList[0]);
+        // 저장된 값이 이미지 모델이거나 목록에 없으면 텍스트 모델 중 첫 번째로
+        if (!textModel || !textList.includes(textModel)) setTextModel(textList[0] ?? "");
         if (imageModel && !r.models.includes(imageModel)) setImageModel("");
       }
     } catch (e) {
@@ -117,7 +118,7 @@ export function LocalAiConnectionCard({ onSaved }: { onSaved: () => void }) {
     ...list.map((m) => ({ value: m, label: m })),
   ];
   const textList = kinds.text.length ? kinds.text : (models ?? []);
-  const imageList = kinds.image.length ? kinds.image : kinds.text.length ? [] : (models ?? []);
+  const imageList = kinds.image.length || kinds.text.length ? kinds.image : (models ?? []);
 
   return (
     <Card className="xl:col-span-2" data-testid="local-ai-connection">
@@ -167,7 +168,7 @@ export function LocalAiConnectionCard({ onSaved }: { onSaved: () => void }) {
             <Input id="conn-text" value={textModel} onChange={(e) => setTextModel(e.target.value)} placeholder="모델 이름" spellCheck={false} />
           )}
         </Field>
-        <Field label="이미지 생성 모델 (지원 시)" htmlFor="conn-image" hint={models?.length && kinds.text.length && !kinds.image.length ? "이 서비스는 이미지 생성 모델을 제공하지 않습니다. 웹툰 컷은 직접 업로드하세요." : "이미지 기능이 없는 서비스면 비워 두세요."}>
+        <Field label="이미지 생성 모델 (지원 시)" htmlFor="conn-image" hint={models?.length && !kinds.image.length ? "이 서비스는 이미지 생성 모델을 제공하지 않습니다. 웹툰 컷은 직접 업로드하세요." : "이미지 기능이 없는 서비스면 비워 두세요."}>
           {models?.length ? (
             <NativeSelect id="conn-image" value={imageModel} onChange={(e) => setImageModel(e.target.value)} options={modelOptions(imageModel, true, imageList)} />
           ) : (

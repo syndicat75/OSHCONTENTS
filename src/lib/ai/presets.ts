@@ -49,3 +49,18 @@ export function presetForUrl(baseUrl: string): AiConnectionPreset | undefined {
   const u = baseUrl.trim().replace(/\/+$/, "");
   return AI_CONNECTION_PRESETS.find((p) => p.baseUrl === u);
 }
+
+const IMAGE_NAME = /(gpt-image|dall-e|imagen|image|flux|stable-diffusion|seedream)/i;
+const NON_CHAT_NAME = /(embed|tts|whisper|transcrib|moderation|audio|realtime|rerank|speech)/i;
+
+/**
+ * 모델 목록의 한 항목을 텍스트(글쓰기)·이미지 칸으로 분류한다.
+ * 서비스가 output_modalities를 주면 그것을 쓰고, 이미지를 출력하는 모델은 텍스트 칸에서 뺀다
+ * (이미지 모델은 설명 글도 함께 출력한다고 표시하는 경우가 많음). 정보가 없으면 이름으로 추정한다.
+ */
+export function classifyModel(id: string, outputModalities?: unknown): { text: boolean; image: boolean } {
+  const out = Array.isArray(outputModalities) ? outputModalities.filter((x): x is string => typeof x === "string") : null;
+  const image = out ? out.includes("image") : IMAGE_NAME.test(id);
+  const text = !image && (out ? out.includes("text") : true) && !NON_CHAT_NAME.test(id);
+  return { text, image };
+}
