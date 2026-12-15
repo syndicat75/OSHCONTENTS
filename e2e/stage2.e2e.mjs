@@ -415,6 +415,35 @@ try {
     await page.getByText("webtoon.panelImage").first().waitFor();
   });
 
+  await step("Chat Completions 방식: 환경설정에서 전환 → 3가지 JSON 출력 방식으로 자료 분석 → 원래대로", async () => {
+    await page.goto(`${BASE}/settings`);
+    await page.getByRole("tab", { name: "AI 모델" }).click();
+    await page.getByTestId("ai-api-mode").selectOption("chat");
+    await page.getByRole("button", { name: "저장" }).first().click();
+    await page.getByText("AI 모델 설정을 저장했습니다.").waitFor();
+    await page.getByTestId("ai-api-mode-applied").getByText("Chat Completions").waitFor();
+    const cur = await api(page, "/api/settings");
+    const text = "출하장에서 믹서트럭이 후진하던 중 근로자A가 트럭 뒤에서 호스를 정리하다 협착될 뻔했다. 유도자는 배치되지 않았다.";
+    for (const mode of ["json_schema", "json_object", "prompt"]) {
+      const put = await api(page, "/api/settings", { method: "PUT", body: JSON.stringify({ ai: { ...cur.body.settings.ai, apiMode: "chat", chatJsonMode: mode } }) });
+      assert(put.status === 200, `설정 저장 실패: ${put.raw}`);
+      const before = mockLog.length;
+      const r = await api(page, `/api/webtoon/${episodeId()}/analyze`, { method: "POST", body: JSON.stringify({ text, consent: true, force: true }) });
+      assert(r.status === 200, `${mode}: 분석 실패 ${r.status} ${r.raw}`);
+      const sent = mockLog.slice(before).find((l) => l.path === "/v1/chat/completions");
+      assert(sent && sent.schema === "source_analysis", `${mode}: /chat/completions로 호출되지 않음 ${JSON.stringify(mockLog.slice(before).map((l) => l.path))}`);
+      assert(sent.format === (mode === "prompt" ? "none" : mode), `${mode}: 응답 형식 ${sent.format}`);
+      assert(sent.maxTokens > 0, "max_tokens 누락");
+    }
+    const st = await api(page, "/api/ai/status");
+    assert(st.body.api.apiMode === "chat", `적용 방식 ${st.raw}`);
+    const reset = await api(page, "/api/settings", { method: "PUT", body: JSON.stringify({ ai: { ...cur.body.settings.ai, apiMode: "", chatJsonMode: "" } }) });
+    assert(reset.status === 200, "설정 복원 실패");
+    const before = mockLog.length;
+    await api(page, `/api/webtoon/${episodeId()}/analyze`, { method: "POST", body: JSON.stringify({ text, consent: true, force: true }) });
+    assert(mockLog.slice(before).some((l) => l.path === "/v1/responses"), "기본값(Responses)으로 돌아가지 않음");
+  });
+
   await step("월 한도 초과 시 이미지 생성 차단(402) 및 확인창 실행 비활성화", async () => {
     const cur = await api(page, "/api/settings");
     const cost = { ...cur.body.settings.cost, monthlyLimitUsd: 0.01 };

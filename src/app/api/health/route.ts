@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { missingFirebaseConfig } from "@/lib/firebase/config";
 import { classifyInfraError } from "@/lib/infra-errors";
+import { envApiMode } from "@/lib/ai/chat-format";
 
 interface CheckResult {
   ok: boolean;
@@ -107,6 +108,8 @@ export async function GET(req: Request) {
       configured: Boolean(process.env.OPENAI_API_KEY),
       textModelEnv: Boolean(process.env.OPENAI_TEXT_MODEL),
       imageModelEnv: Boolean(process.env.OPENAI_IMAGE_MODEL),
+      baseUrlConfigured: Boolean(process.env.OPENAI_BASE_URL),
+      apiModeEnv: envApiMode(),
     },
     initialAdminsConfigured: Boolean(process.env.INITIAL_SUPER_ADMIN_EMAILS),
   });

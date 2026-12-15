@@ -131,7 +131,11 @@ npm run dev
    - `OPENAI_BASE_URL`: API 주소(예: `https://…/v1`). OpenAI를 직접 쓰면 비워 둡니다.
    - `OPENAI_API_KEY`: API 키. **이 파일에만 넣고 채팅·메일 등에 붙여넣지 마세요.** 키는 앱 서버에서만 쓰이며 브라우저로 전달되지 않습니다.
    - `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`: 모델 이름. 앱의 **환경설정 → AI 모델**에서도 바꿀 수 있습니다.
-3. 앱은 OpenAI **Responses API**(`/responses`) 형식으로 호출합니다. 회사 서비스가 Chat Completions(`/chat/completions`)만 지원하면 연결 테스트가 실패합니다 — 이 경우 호환 모드 추가가 필요합니다.
+3. **API 호출 방식**을 고릅니다. `config.env`의 `OPENAI_API_MODE` 또는 앱의 **환경설정 → AI 모델 → API 호출 방식**(앱 설정이 우선).
+   - `responses`(기본): OpenAI Responses API(`/responses`).
+   - `chat`: Chat Completions(`/chat/completions`). 사내 AI 서비스 등 OpenAI 호환 서비스 대부분이 지원합니다.
+   - chat 방식의 JSON 출력(`OPENAI_CHAT_JSON_MODE` 또는 **JSON 출력 방식**): `json_schema`(기본) → 지원하지 않아 400 오류가 나면 `json_object` → 그래도 안 되면 `prompt`(지시문에만 스키마를 넣음, 응답의 코드 블록 표시는 자동 제거). AI 결과는 항상 서버에서 형식을 검증하며, 형식이 맞지 않으면 저장하지 않고 오류를 표시합니다.
+   - 이미지 생성·수정은 방식과 관계없이 `/images/generations`, `/images/edits`를 사용합니다. 사내 서비스가 이를 지원하지 않으면 이미지 기능만 오류와 안내가 표시됩니다.
 4. **환경설정 → AI 비용 기준**에서 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
 5. **환경설정 → AI 모델 → 연결 테스트**로 실제 호출을 확인합니다(유료 1회, 확인 후 실행).
 

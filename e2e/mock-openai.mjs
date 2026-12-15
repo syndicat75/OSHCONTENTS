@@ -2,6 +2,7 @@
  * E2E 전용 OpenAI API 모의 서버 (실제 과금·외부 전송 없음).
  * 앱은 OPENAI_BASE_URL 환경변수로 이 서버를 바라본다. 운영 환경에서는 사용하지 않는다.
  *  - POST /v1/responses           : JSON Schema 이름(source_analysis / webtoon_story / 3단계 콘텐츠(mock-content.mjs) / 기타)에 맞는 응답
+ *  - POST /v1/chat/completions    : Chat Completions 방식(같은 응답 내용, 스키마 이름은 response_format 또는 지시문에서 추출)
  *  - POST /v1/images/generations  : 파란색 PNG
  *  - POST /v1/images/edits        : 마스크가 있으면 빨간색(부분 수정), 없으면 초록색(참조 기반 생성)
  *  - GET  /v1/organization/costs  : 관리자 키 Costs API(6단계 실제 비용 카드) — 1.25 + 0.5 USD
@@ -30,6 +31,22 @@ function responseBody(model, text) {
     output: [{ type: "message", id: "msg_mock", status: "completed", role: "assistant", content: [{ type: "output_text", text, annotations: [] }] }],
     usage: { input_tokens: 1200, output_tokens: 800, total_tokens: 2000, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } },
   };
+}
+
+function outputFor(schema, input) {
+  return (
+          schema === "source_analysis"
+            ? { summary: "출하장에서 믹서트럭 후진 중 근로자A가 협착될 뻔한 아차사고.", hazards: ["후진 차량 사각지대"], causes: ["유도자 미배치"], preventions: ["유도자 배치", "후방 카메라 점검"], keyMessage: "후진은 유도자와 함께", unverified: ["(자료 미확인) 경보음 작동 여부"] }
+            : schema === "webtoon_story"
+              ? storyFor(input)
+              : CONTENT_RESPONSES[schema]
+                ? CONTENT_RESPONSES[schema](input)
+                : SAFETY_RESPONSES[schema]
+                  ? SAFETY_RESPONSES[schema](input)
+                  : EDU_RESPONSES[schema]
+                    ? EDU_RESPONSES[schema](input)
+                    : null
+  );
 }
 
 function storyFor(input) {
@@ -74,19 +91,31 @@ export function startMockOpenAI(port = 3199) {
           : String(j.input);
         const images = Array.isArray(j.input) ? j.input.flatMap((m) => m.content ?? []).filter((c) => c.type === "input_image").length : 0;
         log.push({ path: req.url, schema, input, images });
-        const out =
-          schema === "source_analysis"
-            ? { summary: "출하장에서 믹서트럭 후진 중 근로자A가 협착될 뻔한 아차사고.", hazards: ["후진 차량 사각지대"], causes: ["유도자 미배치"], preventions: ["유도자 배치", "후방 카메라 점검"], keyMessage: "후진은 유도자와 함께", unverified: ["(자료 미확인) 경보음 작동 여부"] }
-            : schema === "webtoon_story"
-              ? storyFor(input)
-              : CONTENT_RESPONSES[schema]
-                ? CONTENT_RESPONSES[schema](input)
-                : SAFETY_RESPONSES[schema]
-                  ? SAFETY_RESPONSES[schema](input)
-                  : EDU_RESPONSES[schema]
-                    ? EDU_RESPONSES[schema](input)
-                    : null;
+        const out = outputFor(schema, input);
         return send(200, responseBody(j.model, out ? JSON.stringify(out) : "연결 성공"));
+      }
+      if (req.method === "POST" && req.url === "/v1/chat/completions") {
+        const j = JSON.parse(body.toString("utf8"));
+        const msgs = Array.isArray(j.messages) ? j.messages : [];
+        const system = msgs.filter((m) => m.role === "system").map((m) => String(m.content)).join("\n");
+        const parts = msgs.filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ type: "text", text: String(m.content) }]));
+        const input = parts.map((c) => (c.type === "text" ? c.text : c.type === "image_url" ? "[input_image]" : "")).join("\n");
+        const images = parts.filter((c) => c.type === "image_url").length;
+        const format = j.response_format?.type ?? "none";
+        // json_schema: 응답 형식의 이름, 그 외: 지시문에 덧붙인 스키마 이름
+        const schema = j.response_format?.json_schema?.name ?? /JSON 스키마\("([\w-]+)"\)/.exec(system)?.[1] ?? null;
+        log.push({ path: req.url, schema, format, input, images, maxTokens: j.max_tokens });
+        const out = outputFor(schema, input);
+        // 지시문만(prompt) 방식은 코드 블록으로 감싸 돌려줘 앱의 제거 처리를 검증
+        const text = out ? (format === "none" ? "```json\n" + JSON.stringify(out) + "\n```" : JSON.stringify(out)) : "연결 성공";
+        return send(200, {
+          id: `chatcmpl_mock_${Date.now()}`,
+          object: "chat.completion",
+          created: Math.floor(Date.now() / 1000),
+          model: j.model,
+          choices: [{ index: 0, message: { role: "assistant", content: text, refusal: null }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 1100, completion_tokens: 700, total_tokens: 1800 },
+        });
       }
       if (req.method === "POST" && req.url === "/v1/images/generations") {
         const j = JSON.parse(body.toString("utf8"));

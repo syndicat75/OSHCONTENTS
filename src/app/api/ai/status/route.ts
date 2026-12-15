@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handler } from "@/server/api";
 import { requireSession } from "@/server/auth";
-import { getSettings, resolveModels } from "@/server/settings";
+import { getSettings, resolveApiMode, resolveModels } from "@/server/settings";
 import { getMonthlySpend } from "@/server/ai/usage";
 import { isOpenAiConfigured } from "@/server/ai/openai";
 import { budgetLevel } from "@/lib/ai/cost";
@@ -15,6 +15,7 @@ export const GET = handler(async (req: Request) => {
   return NextResponse.json({
     openaiConfigured: isOpenAiConfigured(),
     models,
+    api: { ...resolveApiMode(settings), baseUrlConfigured: Boolean(process.env.OPENAI_BASE_URL) },
     month: spend.data,
     spentUsd: spend.totalUsd,
     calls: spend.calls,

@@ -19,7 +19,9 @@
 
 ## 2. AI 서비스 (유진GPT 등 OpenAI 호환 서비스)
 - [ ] 회사 IT 담당자에게 **API 주소(Base URL), API 키, 텍스트·이미지 모델 이름** 받기
-- [ ] 회사 AI 서비스가 OpenAI **Responses API**(`/v1/responses`)를 지원하는지 확인 — Chat Completions만 지원하면 호환 모드 추가가 필요
+- [ ] 회사 AI 서비스가 지원하는 형식 확인: Responses API(`/v1/responses`)면 기본값 그대로, Chat Completions(`/v1/chat/completions`)만 지원하면 `OPENAI_API_MODE=chat`(또는 앱 [환경설정 → AI 모델 → API 호출 방식])
+- [ ] chat 방식에서 연결 테스트는 되는데 AI 분석·생성이 400 오류면 `OPENAI_CHAT_JSON_MODE`를 `json_object` → `prompt` 순으로 바꿔 보기
+- [ ] 회사 서비스가 이미지 생성(`/v1/images/generations`)·편집(`/v1/images/edits`)을 지원하는지 확인(미지원이면 웹툰·포스터 이미지 기능만 사용 불가)
 - [ ] 시작 메뉴 [설정 열기(AI 서비스 등)] → `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL` 입력 → 앱 종료 후 다시 시작
   - **API 키는 이 파일에만 넣고 채팅·메일·메신저에 붙여넣지 않기**
 - [ ] 이미지 모델이 참조 이미지 입력·마스크 편집을 지원하는지 확인(웹툰 부분 수정에 필요). 지원하지 않으면 해당 기능에 오류와 안내가 표시됨
@@ -77,6 +79,7 @@
 | 실행 창에 "포트 …를 다른 프로그램이 사용 중" | 3939 또는 내부 포트(19099·18080·18081·19199·14400·14500·39391) 충돌 | 앱 포트면 `APP_PORT` 변경. 내부 포트면 해당 프로그램 종료 또는 PC 재시작 |
 | "이미 실행 중입니다" | 앱이 이미 켜져 있음 | 브라우저가 자동으로 열림. 이상하면 시작 메뉴 [종료] 후 다시 시작 |
 | AI 기능에 "설정 필요" 안내 | `config.env` 값 누락 또는 재시작 안 함 | 값 입력 후 앱 재시작, `/api/health`의 `openai` 항목 확인 |
-| 연결 테스트 실패(404 등) | 주소 끝 `/v1` 누락, 서비스가 Responses API 미지원, 모델명 오류 | 주소·모델명 확인, IT 담당자에게 지원 API 형식 문의 |
+| 연결 테스트 실패(404 등) | 주소 끝 `/v1` 누락, 서비스가 Responses API 미지원, 모델명 오류 | 주소·모델명 확인, API 호출 방식을 Chat Completions로 변경 |
+| AI 분석·생성만 400 오류 / "JSON 형식이 아닙니다" | 서비스가 구조화 출력(json_schema)을 지원하지 않음 | JSON 출력 방식을 JSON 모드 → 지시문만 순으로 변경 |
 | 저장된 데이터가 안 보임 | `current` 손상 | 앱 종료 → `data\current`를 다른 이름으로 바꾸고 `prev`를 `current`로 변경 → 다시 시작 |
 | 그 밖의 오류 | — | `%LOCALAPPDATA%\SafetyContentStudio\logs`의 `launcher.log`, `app.log`, `emulators.log` 확인 |

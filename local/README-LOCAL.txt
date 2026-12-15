@@ -18,6 +18,7 @@ SAFETY CONTENT STUDIO - AI 안전보건 콘텐츠 통합 제작소 (로컬 전�
        OPENAI_API_KEY    API 키
        OPENAI_TEXT_MODEL 텍스트 모델 이름
        OPENAI_IMAGE_MODEL 이미지 모델 이름(지원 시)
+       OPENAI_API_MODE   호출 방식: responses(기본) 또는 chat(Chat Completions만 지원하는 서비스)
      앱의 [환경설정 → AI 모델 → 연결 테스트]로 실제 연결을 확인할 수 있습니다(실제 호출 1회).
 
 ■ 데이터 저장 위치와 백업

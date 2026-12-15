@@ -745,7 +745,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 예약 작업은 앱이 켜져 있을 때만 실행된다. 정전·강제 종료 시 마지막 자동 저장 이후 변경분은 사라질 수 있다.
 - 다른 PC에서 접속할 수 없다(127.0.0.1 전용). 백업은 사용자가 `data` 폴더를 복사한다.
 - 코드 서명이 없어 SmartScreen 경고가 나올 수 있다.
-- AI 호출은 OpenAI Responses API 형식이다. 사내 서비스가 Chat Completions만 지원하면 호환 모드가 필요하다.
+- AI 텍스트 호출은 Responses API(기본) 또는 Chat Completions(`OPENAI_API_MODE=chat`, 관리자 설정 우선) 중 선택한다. Chat Completions의 JSON 출력은 json_schema / json_object / prompt(지시문만, 코드 블록 자동 제거) 중 선택하며, 결과는 항상 서버에서 스키마 검증한다. 이미지는 `/images/*` 엔드포인트만 지원한다.
 - 기존 클라우드 데이터는 자동 이전되지 않는다.
 
 ### 검증
@@ -756,5 +756,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | Windows 스테이지의 앱·에뮬레이터 패키지(win32 의존성)를 Linux Node로 기동·저장·종료 | ✅ |
 | Setup.exe 생성(NSIS, PE32) | ✅ 빌드만 확인 |
 | 실제 Windows 10/11에서 설치·실행·제거 | ⬜ 미검증(이 개발 환경에 Windows 없음) — SETUP_CHECKLIST §6 |
+| Chat Completions 방식: 환경설정 전환, 3가지 JSON 출력 방식으로 자료 분석, 기본값 복원 | ✅ E2E(2단계, 모의 서버) |
+| `OPENAI_API_MODE=chat`, `OPENAI_CHAT_JSON_MODE=prompt`로 3~5단계 E2E 전체(포스터·카드뉴스·재해사례·법령·기획·검토(이미지 입력)·교육자료·TBM·퀴즈·전자책) | ✅ 59/59 |
 | 사내 AI 서비스(유진GPT) 실제 호출 | ⬜ 미검증(연결 정보 없음) |
 

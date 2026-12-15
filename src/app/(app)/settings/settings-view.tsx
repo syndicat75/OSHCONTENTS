@@ -259,16 +259,22 @@ function RoleMatrix() {
 interface AiStatus {
   openaiConfigured: boolean;
   models: { textModel: string; imageModel: string };
+  api?: { apiMode: "responses" | "chat"; chatJsonMode: "json_schema" | "json_object" | "prompt"; baseUrlConfigured: boolean };
   spentUsd: number;
   limitUsd: number;
   level: "ok" | "warn" | "exceeded";
   pricingVerified: boolean;
 }
 
+interface EnvAi { textModel: string; imageModel: string; apiMode?: "responses" | "chat"; chatJsonMode?: "json_schema" | "json_object" | "prompt" }
+
+const API_MODE_LABEL = { responses: "Responses API (/responses)", chat: "Chat Completions (/chat/completions)" } as const;
+const JSON_MODE_LABEL = { json_schema: "JSON 스키마 (response_format json_schema)", json_object: "JSON 모드 (json_object + 지시문에 스키마)", prompt: "지시문만 (응답 형식 지정 안 함)" } as const;
+
 function AiTab({ admin }: { admin: boolean }) {
   const { settings, loaded } = useSettings();
   const [ai, setAi] = React.useState(settings.ai);
-  const [env, setEnv] = React.useState<{ textModel: string; imageModel: string } | null>(null);
+  const [env, setEnv] = React.useState<EnvAi | null>(null);
   const [status, setStatus] = React.useState<AiStatus | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [confirmTest, setConfirmTest] = React.useState(false);
@@ -283,7 +289,7 @@ function AiTab({ admin }: { admin: boolean }) {
     setAi(settings.ai);
   }, [settings.ai]);
   React.useEffect(() => {
-    apiFetch<{ env: { textModel: string; imageModel: string } }>("/api/settings").then((r) => setEnv(r.env)).catch(() => undefined);
+    apiFetch<{ env: EnvAi }>("/api/settings").then((r) => setEnv(r.env)).catch(() => undefined);
     loadStatus();
   }, [loadStatus]);
 
@@ -320,6 +326,12 @@ function AiTab({ admin }: { admin: boolean }) {
             <Field label="이미지 생성·수정 모델" htmlFor="ai-image" hint={`환경변수 값: ${env?.imageModel || "미설정"}`}>
               <Input id="ai-image" value={ai.imageModel} onChange={(e) => setAi({ ...ai, imageModel: e.target.value.trim() })} placeholder="비우면 환경변수 사용" />
             </Field>
+            <Field label="API 호출 방식" htmlFor="ai-api" hint={`환경변수 값(OPENAI_API_MODE): ${env?.apiMode ? API_MODE_LABEL[env.apiMode] : "-"}. 사내 AI 서비스가 /chat/completions만 지원하면 Chat Completions를 선택하세요.`}>
+              <NativeSelect id="ai-api" data-testid="ai-api-mode" value={ai.apiMode ?? ""} onChange={(e) => setAi({ ...ai, apiMode: e.target.value as typeof ai.apiMode })} options={[{ value: "", label: "환경변수 따름" }, { value: "responses", label: API_MODE_LABEL.responses }, { value: "chat", label: API_MODE_LABEL.chat }]} />
+            </Field>
+            <Field label="JSON 출력 방식 (Chat Completions)" htmlFor="ai-json" hint={`환경변수 값(OPENAI_CHAT_JSON_MODE): ${env?.chatJsonMode ? JSON_MODE_LABEL[env.chatJsonMode] : "-"}. 구조화 출력 오류(400)가 나면 JSON 모드 또는 지시문만으로 바꾸세요.`}>
+              <NativeSelect id="ai-json" data-testid="ai-json-mode" value={ai.chatJsonMode ?? ""} onChange={(e) => setAi({ ...ai, chatJsonMode: e.target.value as typeof ai.chatJsonMode })} options={[{ value: "", label: "환경변수 따름" }, { value: "json_schema", label: JSON_MODE_LABEL.json_schema }, { value: "json_object", label: JSON_MODE_LABEL.json_object }, { value: "prompt", label: JSON_MODE_LABEL.prompt }]} />
+            </Field>
             <Field label="기본 이미지 품질" htmlFor="ai-q">
               <NativeSelect id="ai-q" value={ai.defaultImageQuality} onChange={(e) => setAi({ ...ai, defaultImageQuality: e.target.value as typeof ai.defaultImageQuality })} options={[{ value: "low", label: "낮음 (저비용)" }, { value: "medium", label: "보통" }, { value: "high", label: "높음 (고비용)" }]} />
             </Field>
@@ -348,6 +360,12 @@ function AiTab({ admin }: { admin: boolean }) {
                 <span>OpenAI API Key</span>
                 {status.openaiConfigured ? <Badge variant="success">설정됨</Badge> : <Badge variant="destructive">미설정</Badge>}
               </div>
+              {status.api && (
+                <div className="flex items-center justify-between">
+                  <span>적용 API 방식</span>
+                  <span className="text-xs" data-testid="ai-api-mode-applied">{status.api.apiMode === "chat" ? "Chat Completions" : "Responses"}{status.api.baseUrlConfigured ? " · 사용자 지정 주소" : " · OpenAI 기본 주소"}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span>적용 텍스트 모델</span>
                 <span className="font-mono text-xs">{status.models.textModel || "미설정"}</span>

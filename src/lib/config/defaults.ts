@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ai: {
     textModel: "",
     imageModel: "",
+    apiMode: "",
+    chatJsonMode: "",
     defaultImageQuality: "medium",
     defaultImageSize: "1024x1024",
   },

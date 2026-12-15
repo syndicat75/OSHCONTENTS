@@ -122,6 +122,11 @@ export interface AiPricing {
   image: Record<"low" | "medium" | "high", Record<"1024x1024" | "1024x1536" | "1536x1024", number>>;
 }
 
+/** responses: OpenAI Responses API(/responses) · chat: Chat Completions(/chat/completions, OpenAI 호환 서비스 다수 지원) */
+export type AiApiMode = "responses" | "chat";
+/** json_schema: response_format json_schema(strict) · json_object: JSON 모드 + 지시문에 스키마 · prompt: 지시문에만 스키마(응답 형식 미지정) */
+export type ChatJsonMode = "json_schema" | "json_object" | "prompt";
+
 export interface AppSettings {
   serviceNameEn: string;
   serviceNameKo: string;
@@ -130,6 +135,10 @@ export interface AppSettings {
   ai: {
     textModel: string;
     imageModel: string;
+    /** 텍스트 API 형식. ""이면 환경변수 OPENAI_API_MODE(기본 responses) */
+    apiMode: "" | AiApiMode;
+    /** Chat Completions 방식의 구조화(JSON) 출력 방법. ""이면 환경변수 OPENAI_CHAT_JSON_MODE(기본 json_schema) */
+    chatJsonMode: "" | ChatJsonMode;
     defaultImageQuality: "low" | "medium" | "high";
     defaultImageSize: "1024x1024" | "1024x1536" | "1536x1024";
   };
