@@ -75,9 +75,45 @@ copyDir(path.join(ROOT, ".next", "static"), path.join(app, ".next", "static"));
 if (fs.existsSync(path.join(ROOT, "public"))) copyDir(path.join(ROOT, "public"), path.join(app, "public"));
 // 빌드 환경의 비밀값 파일이 섞이지 않게 제거
 for (const f of fs.readdirSync(app)) if (f.startsWith(".env")) fs.rmSync(path.join(app, f), { force: true });
-// 이미지 최적화(sharp)는 사용하지 않으므로 플랫폼별 네이티브 파일 제거
-fs.rmSync(path.join(app, "node_modules", "@img"), { recursive: true, force: true });
-fs.rmSync(path.join(app, "node_modules", "sharp"), { recursive: true, force: true });
+// 서버 번들이 쓰는 외부 패키지(.next/node_modules/<이름>-<해시>)는 빌드 PC의 절대 경로 링크로 만들어진다.
+// 다른 PC에서는 그 경로가 없으므로 앱 폴더 안의 실제 폴더 복사본으로 바꾼다.
+{
+  const ext = path.join(app, ".next", "node_modules");
+  const standalone = path.join(ROOT, ".next", "standalone");
+  if (fs.existsSync(ext)) {
+    for (const name of fs.readdirSync(ext)) {
+      const link = path.join(ext, name);
+      if (!fs.lstatSync(link).isSymbolicLink()) continue;
+      const rel = path.relative(standalone, path.resolve(ext, fs.readlinkSync(link)));
+      const local = path.join(app, rel);
+      if (rel.startsWith("..") || !fs.existsSync(local)) throw new Error(`외부 패키지 링크를 앱 폴더에서 찾을 수 없습니다: ${name} → ${rel}`);
+      fs.rmSync(link);
+      fs.cpSync(local, link, { recursive: true, dereference: true });
+    }
+  }
+}
+// 이미지 처리(sharp: 웹툰·캐릭터·콘텐츠 이미지 저장·합성)는 플랫폼별 네이티브 파일이 필요하다.
+// Windows 설치판은 빌드 PC(Linux)용 파일을 지우고 Windows용 파일을 넣는다.
+if (TARGET === "win32") {
+  const imgDir = path.join(app, "node_modules", "@img");
+  if (fs.existsSync(imgDir)) for (const d of fs.readdirSync(imgDir)) if (/^sharp-(libvips-)?(linux|linuxmusl|darwin|wasm32)/.test(d)) fs.rmSync(path.join(imgDir, d), { recursive: true, force: true });
+  const sharpVer = JSON.parse(fs.readFileSync(path.join(app, "node_modules", "sharp", "package.json"), "utf8")).version;
+  const tmpSharp = fs.mkdtempSync(path.join(os.tmpdir(), "scs-sharp-"));
+  // 빌드 PC(Linux)에서는 npm install이 플랫폼 불일치로 거부하므로 패키지 파일(tgz)을 받아 푼다
+  run("npm", ["pack", "--silent", `@img/sharp-win32-x64@${sharpVer}`], { cwd: tmpSharp });
+  const tgz = fs.readdirSync(tmpSharp).find((f) => f.endsWith(".tgz"));
+  if (!tgz) throw new Error("Windows용 이미지 처리(sharp) 패키지를 받지 못했습니다.");
+  run("tar", ["-xzf", tgz], { cwd: tmpSharp });
+  const winPkg = path.join(tmpSharp, "package");
+  if (!fs.existsSync(path.join(winPkg, "lib"))) throw new Error("Windows용 이미지 처리(sharp) 파일을 받지 못했습니다.");
+  fs.mkdirSync(imgDir, { recursive: true });
+  fs.cpSync(winPkg, path.join(imgDir, "sharp-win32-x64"), { recursive: true, dereference: true });
+  fs.rmSync(tmpSharp, { recursive: true, force: true });
+}
+// 이미지 처리 라이브러리가 빠지면 이미지 생성·업로드가 500 오류가 나므로 확인
+for (const need of ["node_modules/sharp/package.json", TARGET === "win32" ? "node_modules/@img/sharp-win32-x64/package.json" : null].filter(Boolean)) {
+  if (!fs.existsSync(path.join(app, need))) throw new Error(`이미지 처리 파일이 없습니다: ${need}`);
+}
 // 빌드 결과에 프로젝트 파일(이전 빌드 결과물·테스트 등)이 섞였는지 점검: 섞이면 설치 파일이 수백 MB 커진다
 {
   const expected = new Set([".next", "node_modules", "public", "server.js", "package.json"]);

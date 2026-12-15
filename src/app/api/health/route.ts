@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { missingFirebaseConfig } from "@/lib/firebase/config";
+import { localMode, missingFirebaseConfig } from "@/lib/firebase/config";
+import { LOCAL_LOG_HINT } from "@/lib/platform-errors";
 import { classifyInfraError } from "@/lib/infra-errors";
 import { envApiMode } from "@/lib/ai/chat-format";
 
@@ -28,7 +29,7 @@ function describe(e: unknown): CheckResult {
   const infra = classifyInfraError(e);
   if (infra) return { ok: false, code: infra.code, message: infra.message, hint: infra.hint };
   console.error("[health] check failed", e);
-  return { ok: false, code: "UNKNOWN", message: "서버의 Firebase 연결 점검이 실패했습니다.", hint: "Vercel → 프로젝트 → Logs에서 [health] 오류를 확인하세요." };
+  return { ok: false, code: "UNKNOWN", message: "서버의 Firebase 연결 점검이 실패했습니다.", hint: localMode ? LOCAL_LOG_HINT : "Vercel → 프로젝트 → Logs에서 [health] 오류를 확인하세요." };
 }
 
 /** 실제 연결 점검: 서비스 계정 인증(액세스 토큰 발급) → Firestore 읽기 1회. 원본 오류 내용은 응답에 싣지 않는다. */
@@ -45,7 +46,7 @@ async function deepCheck(): Promise<{ module?: CheckResult; credential: CheckRes
         ok: false,
         code: "SERVER_MODULE_LOAD_FAILED",
         message: `서버가 Firebase Admin 라이브러리를 불러오지 못했습니다(Node.js ${process.version}).`,
-        hint: "Vercel → 프로젝트 → Logs에서 [health] firebase-admin load failed 오류 내용을 확인하세요. ERR_REQUIRE_ESM이면 package.json overrides(jwks-rsa → jose 5)가 배포에 반영됐는지 확인하세요.",
+        hint: localMode ? LOCAL_LOG_HINT : "Vercel → 프로젝트 → Logs에서 [health] firebase-admin load failed 오류 내용을 확인하세요. ERR_REQUIRE_ESM이면 package.json overrides(jwks-rsa → jose 5)가 배포에 반영됐는지 확인하세요.",
       },
       credential: skipped,
       firestore: skipped,
