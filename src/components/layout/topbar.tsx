@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +34,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         <div className="truncate text-sm font-semibold">{current?.label ?? "SAFETY CONTENT STUDIO"}</div>
         {current && <div className="hidden truncate text-xs text-muted-foreground sm:block">{current.summary}</div>}
       </div>
+      <NotificationBell />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="화면 테마">

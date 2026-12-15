@@ -35,9 +35,14 @@ export const POST = handler(async (req: Request) => {
   const email = (token.email ?? "").toLowerCase();
   if (!email) throw new ApiError(400, "EMAIL_REQUIRED", "이메일이 확인되지 않는 계정입니다.");
   const verified = token.email_verified === true || isEmulator();
-  const shouldBeSuperAdmin = verified && initialAdmins().includes(email);
-
   const db = adminDb();
+  // 로컬 전용 모드(개인 PC 설치판): 이 PC의 데이터에 최고관리자가 아직 없으면 처음 로그인한 계정을 최고관리자로 지정
+  const localOwner =
+    process.env.LOCAL_MODE === "1" && isEmulator()
+      ? (await db.collection("users").where("role", "==", "superAdmin").limit(1).get()).empty
+      : false;
+  const shouldBeSuperAdmin = (verified && initialAdmins().includes(email)) || localOwner;
+
   const userRef = db.collection("users").doc(token.uid);
   const orgId = process.env.DEFAULT_ORG_ID || DEFAULT_ORG_ID;
 

@@ -43,8 +43,8 @@ export function ProjectFields({
       <Field label="콘텐츠 유형" htmlFor="p-type" required>
         <NativeSelect id="p-type" value={value.contentType} onChange={(e) => set("contentType", e.target.value as ProjectInput["contentType"])} options={CONTENT_TYPES} />
       </Field>
-      <Field label="제작 상태" htmlFor="p-status" hint={statusLocked ? "검토자는 '검토 대기'·'수정 요청'으로만 변경할 수 있습니다." : undefined}>
-        <NativeSelect id="p-status" value={value.status} onChange={(e) => set("status", e.target.value as ProjectInput["status"])} options={statusOptions} />
+      <Field label="제작 상태" htmlFor="p-status" hint={statusLocked ? "상태 변경은 [검토 및 승인]에서 합니다(승인 이력·알림 기록)." : undefined}>
+        <NativeSelect id="p-status" disabled={statusLocked} value={value.status} onChange={(e) => set("status", e.target.value as ProjectInput["status"])} options={statusOptions} />
       </Field>
       <Field label="주제" htmlFor="p-topic" className="sm:col-span-2">
         <Input id="p-topic" value={value.topic} onChange={(e) => set("topic", e.target.value)} maxLength={200} placeholder="예: 믹서트럭 사다리 3점 지지" />

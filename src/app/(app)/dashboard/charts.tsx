@@ -8,11 +8,13 @@ export function SingleBarChart({
   layout = "vertical-bars",
   unit = "건",
   height = 220,
+  seriesLabel = "제작 수",
 }: {
   data: { label: string; value: number }[];
   layout?: "vertical-bars" | "horizontal-bars";
   unit?: string;
   height?: number;
+  seriesLabel?: string;
 }) {
   const horizontal = layout === "horizontal-bars";
   return (
@@ -34,7 +36,7 @@ export function SingleBarChart({
           <Tooltip
             cursor={{ fill: "var(--color-muted)", opacity: 0.6 }}
             contentStyle={{ background: "var(--color-popover)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12, color: "var(--color-foreground)" }}
-            formatter={(v) => [`${v}${unit}`, "제작 수"]}
+            formatter={(v) => [`${v}${unit}`, seriesLabel]}
           />
           <Bar dataKey="value" fill="var(--color-primary)" radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={horizontal ? 18 : 36} />
         </BarChart>

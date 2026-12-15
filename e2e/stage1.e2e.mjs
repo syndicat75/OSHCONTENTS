@@ -81,6 +81,10 @@ const browser = await chromium.launch();
 try {
   await waitForServer();
   console.log("dev 서버 준비 완료");
+  // 첫 컴파일이 느려(Turbopack, 캐시 없음) 주요 화면을 미리 요청해 둔다
+  for (const path of ["/login", "/dashboard", "/projects", "/brands", "/settings", "/analytics"]) {
+    await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(180_000) }).catch(() => {});
+  }
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ko-KR" });
   const page = await ctx.newPage();
   const consoleErrors = [];
@@ -99,8 +103,8 @@ try {
   }
 
   await step("미인증 접근 시 로그인 화면으로 이동", async () => {
-    await page.goto(`${BASE}/dashboard`);
-    await page.waitForURL("**/login", { timeout: 60000 });
+    await page.goto(`${BASE}/dashboard`, { timeout: 180_000 });
+    await page.waitForURL("**/login", { timeout: 120_000 });
   });
 
   await step("최고관리자 회원가입 → 대시보드", async () => {
@@ -112,8 +116,10 @@ try {
   });
 
   let projectUrl = "";
-  await step("빠른 제작 버튼으로 프로젝트 생성", async () => {
-    await page.getByRole("link", { name: "웹툰", exact: true }).click();
+  await step("프로젝트 관리에서 교육자료 프로젝트 생성", async () => {
+    // 5단계부터 대시보드 '교육자료' 빠른 제작은 교육자료 제작소로 연결되므로 프로젝트 관리 경로로 생성한다
+    assert((await page.getByRole("link", { name: "교육자료", exact: true }).getAttribute("href")) === "/education?new=1", "빠른 제작 링크 이상");
+    await page.goto(`${BASE}/projects?new=education`);
     await page.getByRole("dialog").waitFor();
     await page.getByLabel("프로젝트명").fill("믹서트럭 하차 중 추락재해 예방");
     await page.getByLabel("주제").fill("사다리 3점 지지");
@@ -147,8 +153,11 @@ try {
     await page.screenshot({ path: `${SHOTS}/02-project-detail.png` });
   });
 
-  await step("검토 패널에서 승인", async () => {
-    await page.getByRole("button", { name: "승인", exact: true }).click();
+  await step("검토 및 승인 패널: 검토 요청 → 승인(6단계 워크플로)", async () => {
+    const panel = page.locator('[data-testid="workflow-panel"]:visible');
+    await panel.getByTestId("wf-requestReview").click();
+    await panel.getByTestId("wf-approve").click();
+    await panel.getByTestId("approval-history").locator("li").nth(1).waitFor();
     await page.getByText("승인 완료").first().waitFor();
   });
 
@@ -241,10 +250,9 @@ try {
     await page.getByText("Firebase 에뮬레이터 모드로 실행 중입니다").waitFor();
   });
 
-  await step("미구현 메뉴는 '개발 예정' 안내 표시", async () => {
-    await page.goto(`${BASE}/webtoon`);
-    await page.getByText("개발 예정 메뉴").first().waitFor();
-    await page.getByText("2단계 · 핵심 웹툰 제작").waitFor();
+  await step("통계 메뉴(6단계 구현) 진입", async () => {
+    await page.goto(`${BASE}/analytics`);
+    await page.locator('[data-testid="analytics"]:visible').waitFor();
   });
 
   await step("대시보드 통계 반영", async () => {
@@ -342,6 +350,27 @@ try {
     await mp.getByRole("dialog").getByText("콘텐츠 제작 이력").waitFor();
     await mp.screenshot({ path: `${SHOTS}/06-mobile-menu.png` });
     await m.close();
+  });
+
+  await step("로그인 후 서버 확인 실패 시 원인·해결 방법 표시(무반응 방지)", async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "ko-KR" });
+    const p = await c.newPage();
+    // 배포 설정 오류(Firestore 미생성)를 흉내: /api/me만 503으로 응답
+    await p.route("**/api/me", (r) =>
+      r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "FIRESTORE_NOT_CREATED", message: "Firestore 데이터베이스가 아직 만들어지지 않았습니다.", hint: "Firebase 콘솔에서 생성하세요." } }) }),
+    );
+    await p.goto(`${BASE}/login`);
+    await p.getByLabel("이메일").fill("admin@test.local");
+    await p.getByLabel("비밀번호").fill("Passw0rd!23");
+    await p.getByRole("button", { name: "로그인", exact: true }).click();
+    await p.getByTestId("error-message").getByText("Firestore 데이터베이스가 아직").waitFor();
+    await p.getByTestId("error-hint").getByText("Firebase 콘솔에서 생성하세요.").waitFor();
+    await p.screenshot({ path: `${SHOTS}/08-login-server-error.png` });
+    // 설정이 고쳐지면 [다시 시도]로 정상 진입
+    await p.unroute("**/api/me");
+    await p.getByRole("button", { name: "다시 시도" }).click();
+    await p.waitForURL("**/dashboard");
+    await c.close();
   });
 
   shotPage = page;

@@ -81,7 +81,7 @@ service cloud.firestore {
     function validProject(d) {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 100
         && d.title is string && d.title.size() <= 150
-        && d.contentType in ['webtoon', 'poster', 'cardnews', 'education', 'tbm', 'ebook', 'publishing', 'other']
+        && d.contentType in ['webtoon', 'poster', 'cardnews', 'education', 'tbm', 'quiz', 'ebook', 'publishing', 'other']
         && d.status in ['planned', 'planning', 'inProgress', 'reviewPending', 'revisionRequested', 'approved', 'completed', 'published', 'archived']
         && d.description is string && d.description.size() <= 5000
         && d.tags is list && d.tags.size() <= 30
@@ -153,36 +153,356 @@ service cloud.firestore {
       allow delete: if inOrg(resource.data.orgId) && isManager();
     }
 
-    // ---------- 콘텐츠 자산·안전보건 정보 (2~5단계에서 사용, 공통 규칙) ----------
+    // ---------- 2단계: 웹툰 제작·자산 라이브러리 ----------
+    function ownerOrManager(d) {
+      return isManager() || d.get('ownerId', '') == request.auth.uid;
+    }
+    // 생성: 제작자 이상, 본인 조직·본인 소유로만
+    function creatorCreate() {
+      return active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId
+        && request.resource.data.ownerId == request.auth.uid;
+    }
+    function stableKeys() {
+      return unchanged(['orgId', 'ownerId', 'createdAt']);
+    }
+    // 다른 사람의 자산을 '사용'할 때 사용 횟수만 1 증가
+    function usageIncrementOnly() {
+      return changed().hasOnly(['usageCount'])
+        && request.resource.data.usageCount == resource.data.get('usageCount', 0) + 1;
+    }
+
+    function validCharacter(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.isOfficial is bool
+        && d.images is map
+        && d.tags is list && d.tags.size() <= 30
+        && d.referencePrompt is string && d.referencePrompt.size() <= 2000
+        && d.deleted is bool;
+    }
+
+    match /characters/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 회사 공식 캐릭터 지정은 관리자만
+      allow create: if creatorCreate() && validCharacter(request.resource.data)
+        && (isManager() || request.resource.data.isOfficial == false);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys()
+        && validCharacter(request.resource.data)
+        && (isManager()
+            || (resource.data.ownerId == request.auth.uid
+                && resource.data.isOfficial == false
+                && request.resource.data.isOfficial == false));
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    function isLibrary(c) {
+      return c in ['backgrounds', 'imageAssets', 'prompts'];
+    }
+    function validLibraryItem(d) {
+      return (d.get('name', d.get('title', '')) is string)
+        && d.get('name', d.get('title', '')).size() > 0
+        && d.get('name', d.get('title', '')).size() <= 120
+        && d.tags is list && d.tags.size() <= 30
+        && d.deleted is bool;
+    }
+
+    match /{library}/{id} {
+      allow read: if isLibrary(library) && inOrg(resource.data.orgId);
+      allow create: if isLibrary(library) && creatorCreate() && validLibraryItem(request.resource.data);
+      allow update: if isLibrary(library) && inOrg(resource.data.orgId) && isCreatorUp()
+        && (usageIncrementOnly()
+            || (stableKeys() && ownerOrManager(resource.data) && validLibraryItem(request.resource.data)));
+      allow delete: if isLibrary(library) && inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
+    }
+
+    function projectDoc(id) {
+      return get(/databases/$(database)/documents/projects/$(id)).data;
+    }
+    function episodeDoc(id) {
+      return get(/databases/$(database)/documents/webtoonEpisodes/$(id)).data;
+    }
+
+    match /webtoonEpisodes/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 연결된 프로젝트의 소유자(또는 관리자)만 웹툰 생성
+      allow create: if creatorCreate()
+        && request.resource.data.deleted == false
+        && projectDoc(request.resource.data.projectId).orgId == me().orgId
+        && (isManager() || projectDoc(request.resource.data.projectId).ownerId == request.auth.uid);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && stableKeys() && unchanged(['projectId'])
+        && ownerOrManager(resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    match /webtoonPanels/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 컷 소유자 = 웹툰 소유자 (관리자가 추가한 컷도 웹툰 소유자가 계속 편집 가능)
+      allow create: if active() && isCreatorUp()
+        && request.resource.data.orgId == me().orgId
+        && episodeDoc(request.resource.data.episodeId).orgId == me().orgId
+        && request.resource.data.ownerId == episodeDoc(request.resource.data.episodeId).ownerId
+        && request.resource.data.projectId == episodeDoc(request.resource.data.episodeId).projectId
+        && (isManager() || episodeDoc(request.resource.data.episodeId).ownerId == request.auth.uid)
+        && request.resource.data.images is list;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && unchanged(['orgId', 'ownerId', 'createdAt', 'episodeId', 'projectId'])
+        && request.resource.data.images is list
+        && ownerOrManager(resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
+    }
+
+    // ---------- 3단계: 포스터·카드뉴스·홈페이지 게시자료, 디자인 템플릿, 원소스 주제 ----------
+    function validContent(d) {
+      return d.kind in ['poster', 'cardnews', 'publishing', 'education', 'tbm', 'quiz', 'ebook']
+        && d.title is string && d.title.size() <= 150
+        && d.pages is list && d.pages.size() <= 60
+        && d.images is list && d.images.size() <= 300
+        && d.deleted is bool;
+    }
+
+    match /contents/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      // 연결된 프로젝트의 소유자(또는 관리자)만 생성, 프로젝트 유형과 콘텐츠 유형 일치
+      allow create: if creatorCreate()
+        && request.resource.data.deleted == false
+        && validContent(request.resource.data)
+        && projectDoc(request.resource.data.projectId).orgId == me().orgId
+        && projectDoc(request.resource.data.projectId).contentType == request.resource.data.kind
+        && (isManager() || projectDoc(request.resource.data.projectId).ownerId == request.auth.uid);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && stableKeys() && unchanged(['projectId', 'kind'])
+        && validContent(request.resource.data)
+        && ownerOrManager(resource.data);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    function validTemplate(d) {
+      return d.kind in ['webtoon', 'poster', 'cardnews', 'thumbnail', 'education', 'tbm', 'ebook']
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.description is string && d.description.size() <= 300
+        && d.doc is map && d.doc.layers is list && d.doc.layers.size() <= 200
+        && d.deleted is bool;
+    }
+
+    match /designTemplates/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && validTemplate(request.resource.data) && request.resource.data.usageCount == 0;
+      // 사용 횟수 +1은 제작자 누구나, 수정·삭제는 만든 사람 또는 관리자
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && (usageIncrementOnly()
+            || (stableKeys() && unchanged(['kind']) && ownerOrManager(resource.data) && validTemplate(request.resource.data)));
+      allow delete: if inOrg(resource.data.orgId) && isCreatorUp() && ownerOrManager(resource.data);
+    }
+
+    function validTopic(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.topic is string && d.topic.size() <= 300
+        && d.summary is string && d.summary.size() <= 5000
+        && d.hazards is list && d.causes is list && d.preventions is list && d.rules is list && d.laws is list
+        && d.version is int && d.version >= 1
+        && d.history is list && d.history.size() <= 30
+        && d.deleted is bool;
+    }
+
+    match /topics/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && validTopic(request.resource.data)
+        && request.resource.data.version == 1 && request.resource.data.deleted == false;
+      // 버전은 유지하거나 1씩만 증가(이력 위조·되돌리기 방지)
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && stableKeys() && ownerOrManager(resource.data)
+        && validTopic(request.resource.data)
+        && (request.resource.data.version == resource.data.version
+            || request.resource.data.version == resource.data.version + 1);
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // ---------- 4단계: 안전보건 정보(재해사례·법령·안전수칙·업종별 위험요인) ----------
+    // 출처·검증 메타데이터(source) 필수. '검증 완료' 지정은 검토 권한(관리자·검토자)만.
+    function validSource(src) {
+      return src is map
+        && src.status in ['unverified', 'needsRecheck', 'verified', 'outdated']
+        && src.url is string && src.url.size() <= 1000;
+    }
+    function verifyAllowed(d) {
+      return d.source.status != 'verified' || isReviewerUp();
+    }
+    function isKnowledge(c) {
+      return c in ['accidentCases', 'legalReferences', 'safetyRules', 'industryHazards'];
+    }
+    function validKnowledge(c, d) {
+      return validSource(d.source) && d.tags is list && d.tags.size() <= 30 && d.deleted is bool
+        && (
+          (c == 'accidentCases'
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 150
+            && d.overview is string && d.overview.size() <= 10000
+            && d.anonymized is bool
+            && d.attachments is list && d.attachments.size() <= 10
+            && d.fieldStates is map)
+          || (c == 'legalReferences'
+            && d.lawName is string && d.lawName.size() > 0 && d.lawName.size() <= 150
+            && d.article is string && d.article.size() <= 40
+            && d.text is string && d.text.size() <= 50000
+            && d.obligation in ['mandatory', 'recommended', 'reference']
+            && d.revisions is list && d.revisions.size() <= 20)
+          || (c == 'safetyRules'
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 150
+            && d.rules is list && d.rules.size() <= 50
+            && d.obligation in ['mandatory', 'recommended', 'reference'])
+          || (c == 'industryHazards'
+            && d.hazard is string && d.hazard.size() > 0 && d.hazard.size() <= 300
+            && d.likelihood is int && d.likelihood >= 0 && d.likelihood <= 5
+            && d.severity is int && d.severity >= 0 && d.severity <= 4
+            && d.controls is list && d.controls.size() <= 30)
+        );
+    }
+
+    match /{knowledge}/{id} {
+      allow read: if isKnowledge(knowledge) && inOrg(resource.data.orgId);
+      allow create: if isKnowledge(knowledge) && creatorCreate()
+        && request.resource.data.deleted == false
+        && validKnowledge(knowledge, request.resource.data)
+        && verifyAllowed(request.resource.data);
+      allow update: if isKnowledge(knowledge) && inOrg(resource.data.orgId) && stableKeys()
+        && validKnowledge(knowledge, request.resource.data)
+        && (
+          // 제작자: 본인 항목(관리자는 전체). 검증 완료 상태로 저장하려면 검토 권한 필요
+          (isCreatorUp() && ownerOrManager(resource.data) && verifyAllowed(request.resource.data))
+          // 검토자: 출처·검증 정보만 변경
+          || (role() == 'reviewer' && changed().hasOnly(['source', 'updatedAt', 'updatedBy']))
+        );
+      allow delete: if isKnowledge(knowledge) && inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 정보수집 출처: 제작자 이상 등록, 수집 결과(lastResult)는 서버가 기록
+    match /infoSources/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate()
+        && request.resource.data.kind in ['rss', 'manual']
+        && request.resource.data.url is string && request.resource.data.url.size() <= 1000
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.deleted == false;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys() && ownerOrManager(resource.data)
+        && unchanged(['lastResult', 'lastCollectedAt'])
+        && request.resource.data.kind in ['rss', 'manual'];
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 수집 자료: 생성은 서버(중복 제거)만, 사용자는 처리 상태만 변경
+    match /collectedItems/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if false;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp()
+        && changed().hasOnly(['status', 'convertedTo', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['new', 'reviewed', 'converted', 'ignored'];
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 관심 키워드(조직 단위)
+    match /intelProfiles/{orgId} {
+      allow read: if inOrg(orgId);
+      allow create, update: if inOrg(orgId) && isCreatorUp()
+        && request.resource.data.orgId == orgId
+        && request.resource.data.keywords is list && request.resource.data.keywords.size() <= 50;
+      allow delete: if false;
+    }
+
+    // AI 콘텐츠 기획
+    match /contentPlans/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && request.resource.data.status in ['draft', 'planned', 'started']
+        && request.resource.data.deleted == false;
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys() && ownerOrManager(resource.data)
+        && request.resource.data.status in ['draft', 'planned', 'started'];
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // AI 검토 기록: 서버만 생성(검토 결과 위·변조 방지), 사용자는 항목별 처리 결정만 기록
+    match /reviewRecords/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if false;
+      allow update: if inOrg(resource.data.orgId)
+        && hasRole(['superAdmin', 'contentManager', 'creator', 'reviewer'])
+        && changed().hasOnly(['decisions', 'updatedAt'])
+        && request.resource.data.decisions is map;
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // ---------- 5단계 자산 (공통 규칙) ----------
     function isAssetCollection(c) {
-      return c in ['characters', 'backgrounds', 'imageAssets', 'designTemplates', 'prompts',
-                   'accidentCases', 'legalReferences', 'safetyRules', 'industryHazards',
-                   'contents', 'webtoonEpisodes', 'webtoonPanels', 'educationMaterials',
-                   'ebooks', 'publishingPackages', 'calendarEvents', 'reviewRecords'];
+      return c in ['educationMaterials', 'ebooks', 'publishingPackages'];
     }
 
     match /{assetCollection}/{docId} {
       allow read: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId);
-      allow create: if isAssetCollection(assetCollection) && active() && isCreatorUp()
-        && request.resource.data.orgId == me().orgId;
+      allow create: if isAssetCollection(assetCollection) && creatorCreate();
       allow update: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isCreatorUp()
-        && unchanged(['orgId', 'createdAt'])
-        && (isManager() || resource.data.get('ownerId', '') == request.auth.uid);
+        && stableKeys() && ownerOrManager(resource.data);
       allow delete: if isAssetCollection(assetCollection) && inOrg(resource.data.orgId) && isManager();
     }
 
-    match /approvalRecords/{id} {
-      allow read: if inOrg(resource.data.orgId);
-      allow create: if active() && isReviewerUp()
-        && request.resource.data.orgId == me().orgId
-        && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+    // ---------- 6단계: 운영 자동화 ----------
+    // 콘텐츠 캘린더: 구성원 열람, 제작자 이상 등록, 본인(관리자는 전체) 수정·휴지통
+    function validCalendarEvent(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.type in ['planning', 'production', 'review', 'publish', 'training', 'campaign', 'lawEffective', 'seasonal', 'other']
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.time is string && d.time.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')
+        && d.note is string && d.note.size() <= 2000
+        && d.recurrence is map
+        && d.recurrence.freq in ['none', 'daily', 'weekly', 'monthly', 'yearly']
+        && d.recurrence.interval is int && d.recurrence.interval >= 1 && d.recurrence.interval <= 99
+        && d.recurrence.byWeekday is list && d.recurrence.byWeekday.size() <= 7
+        && d.exdates is list && d.exdates.size() <= 200
+        && d.reminders is list && d.reminders.size() <= 5
+        && d.hasReminders == (d.reminders.size() > 0)
+        && d.deleted is bool;
     }
 
+    match /calendarEvents/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create: if creatorCreate() && request.resource.data.deleted == false
+        && validCalendarEvent(request.resource.data);
+      allow update: if inOrg(resource.data.orgId) && isCreatorUp() && stableKeys()
+        && ownerOrManager(resource.data)
+        && validCalendarEvent(request.resource.data)
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if inOrg(resource.data.orgId) && isManager();
+    }
+
+    // 예약 작업·작업 큐: 서버 API(권한·비용 동의 검증)만 기록, 구성원(제작자 이상)은 조회
+    match /schedules/{id} {
+      allow read: if inOrg(resource.data.orgId) && hasRole(['superAdmin', 'contentManager', 'creator']);
+      allow write: if false;
+    }
+    match /jobs/{id} {
+      allow read: if inOrg(resource.data.orgId) && hasRole(['superAdmin', 'contentManager', 'creator']);
+      allow write: if false;
+    }
+
+    // 승인 이력: 서버 API(/api/projects/{id}/workflow)만 기록, 위·변조 방지
+    match /approvalRecords/{id} {
+      allow read: if inOrg(resource.data.orgId);
+      allow write: if false;
+    }
+
+    // 알림: 본인 것만 열람, 읽음 표시만 변경. 생성은 서버만
     match /notifications/{id} {
       allow read: if active() && resource.data.uid == request.auth.uid;
-      allow update: if active() && resource.data.uid == request.auth.uid && changed().hasOnly(['read', 'readAt']);
+      allow update: if active() && resource.data.uid == request.auth.uid
+        && changed().hasOnly(['read', 'readAt'])
+        && request.resource.data.read is bool;
       allow create, delete: if false;
+    }
+
+    // Web Push 구독 정보: 서버만 접근(엔드포인트·키 보호)
+    match /pushSubscriptions/{id} {
+      allow read, write: if false;
+    }
+    match /systemStatus/{id} {
+      allow read: if active() && isManager();
+      allow write: if false;
     }
 
     // ---------- 서버 전용 기록 ----------

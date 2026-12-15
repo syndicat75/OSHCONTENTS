@@ -9,6 +9,7 @@ let app: App | null = null;
 export class AdminNotConfiguredError extends Error {
   constructor(public missing: string[]) {
     super(`서버 Firebase Admin 설정이 없습니다: ${missing.join(", ")}`);
+    this.name = "AdminNotConfiguredError";
   }
 }
 
@@ -38,7 +39,10 @@ export function adminApp(): App {
   }
 
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  // 흔한 입력 실수 보정: 앞뒤 공백·따옴표 제거, 이스케이프된 줄바꿈(\\n)을 실제 줄바꿈으로
+  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n");
   const missing = [
     !projectId && "FIREBASE_ADMIN_PROJECT_ID",
     !clientEmail && "FIREBASE_ADMIN_CLIENT_EMAIL",

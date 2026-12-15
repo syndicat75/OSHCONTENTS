@@ -5,7 +5,7 @@ import { adminDb } from "@/server/firebase-admin";
 import { handler, readJson } from "@/server/api";
 import { requirePermission, requireSession } from "@/server/auth";
 import { writeAudit } from "@/server/audit";
-import { getSettings } from "@/server/settings";
+import { envApiMode, envChatJsonMode, getSettings } from "@/server/settings";
 
 export const GET = handler(async (req: Request) => {
   const s = await requireSession(req);
@@ -15,6 +15,8 @@ export const GET = handler(async (req: Request) => {
     env: {
       textModel: process.env.OPENAI_TEXT_MODEL || "",
       imageModel: process.env.OPENAI_IMAGE_MODEL || "",
+      apiMode: envApiMode(),
+      chatJsonMode: envChatJsonMode(),
     },
   });
 });
@@ -39,6 +41,8 @@ const SettingsSchema = z
     ai: z.object({
       textModel: z.string().trim().max(100).regex(/^[\w.\-:]*$/, "모델명에 허용되지 않는 문자가 있습니다."),
       imageModel: z.string().trim().max(100).regex(/^[\w.\-:]*$/, "모델명에 허용되지 않는 문자가 있습니다."),
+      apiMode: z.enum(["", "responses", "chat"]).optional(),
+      chatJsonMode: z.enum(["", "json_schema", "json_object", "prompt"]).optional(),
       defaultImageQuality: z.enum(["low", "medium", "high"]),
       defaultImageSize: z.enum(["1024x1024", "1024x1536", "1536x1024"]),
     }),

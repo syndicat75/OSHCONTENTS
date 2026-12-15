@@ -2,6 +2,7 @@ import "server-only";
 import type { DecodedIdToken } from "firebase-admin/auth";
 import { adminAuth, adminDb } from "./firebase-admin";
 import { ApiError } from "./api";
+import { isProjectMismatch } from "@/lib/infra-errors";
 import { can, isRole, type Permission, type Role } from "@/lib/auth/roles";
 import type { UserProfile } from "@/lib/domain/types";
 
@@ -26,6 +27,10 @@ export async function verifyBearer(req: Request): Promise<DecodedIdToken> {
   } catch (e) {
     const code = (e as { code?: string }).code ?? "";
     if (code.includes("not-configured") || code.includes("credential")) throw e;
+    if (isProjectMismatch(e)) {
+      console.error("[auth] project mismatch", e);
+      throw new ApiError(503, "FIREBASE_PROJECT_MISMATCH", "웹 앱과 서버가 서로 다른 Firebase 프로젝트로 설정되어 있습니다.", "Vercel 환경변수 NEXT_PUBLIC_FIREBASE_PROJECT_ID와 FIREBASE_ADMIN_PROJECT_ID(서비스 계정 JSON의 project_id)가 같은 프로젝트인지 확인하고 재배포하세요.");
+    }
     throw new ApiError(401, "INVALID_TOKEN", "인증 정보가 만료되었거나 올바르지 않습니다.", "로그아웃 후 다시 로그인하세요.");
   }
 }

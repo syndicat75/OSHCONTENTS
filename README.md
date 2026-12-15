@@ -1,10 +1,14 @@
 # SAFETY CONTENT STUDIO · AI 안전보건 콘텐츠 통합 제작소
 
-산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 웹앱에서 수행하는 AI 기반 콘텐츠 통합 제작 플랫폼입니다.
+산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 앱에서 수행하는 AI 기반 콘텐츠 통합 제작 도구입니다.
 
-- 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
-- 현재 상태: **1단계(기본 시스템) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
+> **로컬 전용(개인 PC) 버전입니다.** Windows 10/11 PC에 설치 마법사(Setup.exe)로 설치하며, 계정·프로젝트·이미지 등 모든 데이터는 그 PC에만 저장됩니다. 클라우드(Vercel·Firebase 프로젝트)는 사용하지 않습니다. 결과물(PPTX·DOCX·PDF·이미지 등)은 앱에서 내려받아 별도로 관리합니다.
+
+- 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase Emulator Suite(Auth / Firestore / Storage, PC 안에서만 실행) · OpenAI 호환 API(유진GPT 등) · Recharts · NSIS 설치 마법사
+- 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토)·5단계(교육자료·TBM·퀴즈·전자책)·6단계(캘린더·예약 제작·알림·승인·통계·비용 관리) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
 - 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+- **설치·설정·확인 목록**: [SETUP_CHECKLIST.md](SETUP_CHECKLIST.md)
+- 설치판 사용자 안내서(설치 폴더의 README.txt): [local/README-LOCAL.txt](local/README-LOCAL.txt)
 
 > ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
 
@@ -23,31 +27,78 @@
 | AI 기반 | 서버 전용 AI 게이트웨이(예상 비용 → 월 한도 → 중복 실행 방지 → 호출 → 사용량 기록), AI 사용량 화면 |
 | 기타 | 사이드바 접기·모바일 메뉴, 라이트/다크 모드, 반응형, PWA 설치, 미구현 메뉴의 단계 안내 |
 
-웹툰·포스터·카드뉴스·교육자료 등 제작소는 2~6단계에서 순차 구현합니다(사이드바에 단계 표시).
+## 2~6단계에서 추가된 기능
+
+| 영역 | 기능 |
+|---|---|
+| AI 웹툰 제작소(2단계) | 캐릭터·배경·프롬프트 라이브러리, 자료 익명화·AI 분석, 스토리·콘티, 컷 이미지 생성·마스크 부분 수정, 편집기, PNG/PDF/ZIP 출력 |
+| AI 포스터 제작소 | 포스터 유형 14종·디자인 9종, A4/A3/사용자 지정 규격(150DPI 편집·2배 출력 시 300DPI), AI 문구(제목·부제·슬로건·수칙·원인·이미지 설명) 제안 → 적용, 대표 이미지 AI 생성·업로드, 편집기 + **AI 편집 패널**, PNG/JPG/PDF(실제 용지 크기)/JSON |
+| AI 카드뉴스 제작소 | 기본 8쪽 구성(표지→문제 제기→사례→위험요인→원인→올바른 방법→안전수칙→마무리), 3~20쪽, 1:1·4:5·9:16, AI 전체 구성, 빈 페이지 이미지 일괄 생성, 페이지별 편집·AI 다시 생성·AI 편집, PNG ZIP·PDF |
+| 디자인 템플릿 | 웹툰 세로형·4/6/8/12컷, 포스터 4종·사고사례 안내문·안전수칙 안내문·캠페인, 카드뉴스 3종, 썸네일 2종 미리보기, 편집기에서 **우리 회사 템플릿으로 저장**·재사용·이름 변경·삭제 |
+| 홈페이지 게시자료 | 완성된 웹툰·포스터·카드뉴스 → AI 게시글(도입·배경·사례·원인·위험요인·관련 법령(미검증 표시)·예방대책·수칙·마무리·해시태그·대체 텍스트·SEO), 썸네일(1.91:1·16:9·1:1·4:3·사용자 지정), 안전한 HTML 미리보기, ZIP(HTML·텍스트·SEO·법령/예방대책·이미지·썸네일), 게시 완료 수동 기록(**자동 게시 없음**) |
+| 원소스 멀티유즈 | 주제·재해사례 등록(개인정보 점검·익명화) → 사고 발생편/안전수칙편 웹툰·A3 포스터·8쪽 카드뉴스·게시자료 생성, 결과물별 독립 관리, 원본 수정 시 버전·이력 기록과 결과물 **'변경 확인 필요' 표시(자동 변경 없음)** |
+
+| 산업재해 사례 DB(4단계) | 전 항목(원인·요인·위험요인·예방대책·법령), 출처·검증 상태, 사고경위서 → 익명화·동의 → AI 추출 **제안** → 적용, 자료에 없는 항목은 **'미확인'** 표시, 첨부, 원소스·기획 연결 |
+| 안전보건 법령 DB | **국가법령정보센터 Open API** 검색·조문 가져오기(검증 완료)·**개정 확인(전후 비교·시행일)**·개정 이력, 직접 등록(원문·URL), 의무/권고 구분, 미검증 경고 |
+| 안전수칙 DB · 업종별 유해·위험요인 | 작업별 수칙, 레미콘·석산 등 업종별 위험요인(가능성×중대성, 계절, 대책) |
+| 안전보건 정보수집센터 | 공식기관 RSS **수동 수집**(허용 도메인만·SSRF 방지), URL 등록·자료 업로드, 같은 URL·유사 제목 중복 처리, 관심 키워드, 재해사례·법령·기획으로 전환 |
+| AI 콘텐츠 기획실 | 추천 기준 14개 + 직접 입력 → DB 근거 기반 주제 추천(없는 근거 자동 제거) → 14개 항목 제작 계획서(법령 후보 DB 검증 표시) → **중복 검사(이유·5가지 선택)** → 제작 시작(원소스) |
+| AI 콘텐츠 검토 | 웹툰·포스터·카드뉴스·게시자료를 17개 항목·5단계 판정(이상 없음/확인 필요/수정 권장/전문가 검토 필요/중요 오류)으로 검토, 디자인 이미지 포함 선택, **면책 문구**, 항목별 처리 상태 기록(**자동 수정 없음**) |
+| 대시보드 | 최근 재해사례·최근 확인된 법령 개정·AI 추천 주제 카드 |
+| 안전보건교육자료 제작소(5단계) | 교육 유형 10종, 교육시간·대상·목적·난이도·방식·관련 법령·제외 장비 설정, 재해사례 DB 선택, 참고자료(익명화 후 확인), AI가 교안·슬라이드(본문/강사 설명 분리)·위험요인↔감소대책(**5×4 위험성평가**)·올바른/불안전 작업 비교·재해사례(DB 사례/**가상 예시** 구분)·관련 법령(**법적 의무/권고·조문·시행일·적용대상, DB 검증/미검증**)·객관식/OX·실습/토론·핵심 요약·배포용 요약을 **제안** → 적용·편집, 교육시간 충족 표시, 슬라이드 자동 구성(표지 외 하단 중앙 로고), **최종 검토 후 출력**: PPTX(편집 가능한 글상자·표·발표자 노트)·DOCX 5종·PDF |
+| TBM 자료 제작소 | 3·5·10분, 위험요인·작업 전 확인·감소대책·보호구·비상조치·토의·핵심 메시지·진행 대본, 참여자 확인란 포함 **A4 1장** 양식 → PDF·DOCX |
+| 안전보건 퀴즈 제작소 | 객관식·OX AI 출제/교육자료에서 가져오기(AI 호출 없음)/직접 작성, 문제지·정답지 PDF·DOCX |
+| 안전보건 전자책 제작소 | 책 정보·표지·저자·발행기관·머리말(AI 초안)·챕터·웹툰/포스터/카드뉴스/교육자료/TBM/퀴즈/재해사례 불러오기·새 글 페이지·순서 변경·참고문헌/출처·판권, **자동 목차·쪽 번호**·머리글/바닥글·로고, 이미지/텍스트 중심 → **PDF·EPUB**(외부 서점 등록 없음) |
+
+| 콘텐츠 캘린더(6단계) | 월·주·목록 보기, 일정 유형 9종, **반복**(매일·매주 요일·매월 날짜/n번째 요일·매년, 종료일, 이 날짜만 제외), 알림(일정 시각~1주 전), 프리셋(매주 월요일 웹툰 기획·매월 첫째 주 정기교육자료), 프로젝트 마감·게시일·법령 시행일·계절 이슈 자동 표시 |
+| 정기 주제 추천 | 이번 달·다음 달 계절 이슈, 시행 예정 법령, 예약 추천 결과 → 기획실로 이어서 작성 |
+| 예약 제작 | 공식기관 자료 수집·법령 개정 확인·주제 추천·콘텐츠 초안 생성을 예약(반복). 서버 작업 큐(중복 방지·재시도·취소·실행 이력·실패 알림), **유료 작업은 1회 예상 비용 동의·상한 필수**, AI 초안은 **‘적용 대기’로 저장되어 사용자가 [적용]해야 반영** |
+| 알림 | 알림 벨·알림 센터, **Web Push**(PC·안드로이드·iOS 홈 화면 PWA, 지원·권한 확인, 테스트 발송) |
+| 검토 및 승인 관리 | 기획 예정 → … → 게시 완료 → 보관 상태 전이(서버에서 역할 검증), 수정 요청 의견 필수, 담당자·검토자·승인자 알림, 승인 이력, 검토 센터 |
+| API 비용 관리 | 모델·프로젝트·기능·일별·12개월 예상 비용, 사용 기록 CSV, 한도 경고·도달 알림, (선택) OpenAI 실제 비용 카드 |
+| 통계 및 분석 | 월별 제작·게시, 유형·상태·담당자별, 검토 소요일·1회 승인율, 월별 AI 비용, CSV(엑셀 호환) |
 
 ---
 
-## 빠른 시작 (로컬)
+## 설치 파일 만들기 (관리자·개발자)
 
-요구사항: Node.js 20.9+ (22 권장), npm. 에뮬레이터 사용 시 Java 21+.
+설치 파일은 저장소에 포함하지 않습니다(용량 약 200MB). 아래 명령으로 직접 만듭니다. Linux(또는 WSL)에서 Node.js 22+, Java 21+, `makensis`(NSIS)가 필요하며, 빌드 중 인터넷에서 Windows용 Node.js(nodejs.org)와 Java 런타임(Eclipse Temurin, github.com)을 내려받습니다.
 
 ```bash
 npm install
 ```
 
 ```bash
-cp .env.example .env.local
+npx firebase emulators:exec --only auth,firestore,storage --project demo-scs-local "echo ok"
 ```
-
-`.env.local`을 채운 뒤(아래 Firebase/OpenAI 설정 참고):
+(위 명령은 에뮬레이터 실행 파일을 미리 받아 두기 위한 1회 작업입니다.)
 
 ```bash
-npm run dev
+npm run build:local
 ```
 
-http://localhost:3000 접속 → 회원가입. `INITIAL_SUPER_ADMIN_EMAILS`에 등록한 이메일은 **이메일 인증 후 다시 로그인**하면 최고관리자가 됩니다(Google 로그인은 즉시).
+결과: `dist/local/SafetyContentStudio-Setup-<버전>.exe`. 설치 파일에는 Node.js·Java 런타임·Firebase 에뮬레이터·앱이 모두 들어 있어, 설치할 PC에는 별도 프로그램이 필요 없습니다.
 
-### Firebase 없이 로컬 에뮬레이터로 실행
+- `--target=linux`: Linux용 실행 폴더만 만듭니다(검증용, 설치 파일 없음). 실행: `node dist/local/stage-linux/launcher/launcher.mjs`
+- `--no-installer`: Windows용 폴더(`dist/local/stage-win32`)까지만 만들고 Setup.exe는 만들지 않습니다.
+
+## 설치판의 동작 방식
+
+- 바탕화면 아이콘 → 실행기(`local/launcher.mjs`)가 PC 안에서 저장소(Firebase 에뮬레이터)와 앱 서버를 시작하고 브라우저로 `http://127.0.0.1:3939`를 엽니다. **127.0.0.1에만 열리므로 같은 네트워크의 다른 PC에서는 접속할 수 없습니다.**
+- 데이터: `%LOCALAPPDATA%\SafetyContentStudio\data` — `current`(최신), `prev`(직전). 앱이 켜져 있는 동안 5분마다, 그리고 종료할 때 저장합니다.
+- 설정: `%LOCALAPPDATA%\SafetyContentStudio\config.env` (시작 메뉴 [설정 열기]). AI 서비스 주소·키·모델 등. 변경 후 앱 재시작.
+- **이 PC에서 처음 만든 계정이 최고관리자**가 됩니다(서버가 저장소에 최고관리자가 없을 때만 지정). 이후 계정은 일반 권한으로 시작하며 관리자가 권한을 줍니다.
+- 이메일 인증·Google 로그인·비밀번호 재설정 메일은 로컬 버전에서 사용하지 않습니다.
+- 예약 작업(일정 알림·비용 경고 등)은 실행기가 앱이 켜져 있는 동안 1시간마다 처리합니다.
+- 설치 파일은 코드 서명이 없어 Windows SmartScreen 경고가 나올 수 있습니다([추가 정보] → [실행]).
+
+## 개발 환경에서 실행
+
+요구사항: Node.js 22+, npm, Java 21+.
+
+```bash
+npm install
+```
 
 `.env.local`:
 ```
@@ -59,6 +110,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199
 INITIAL_SUPER_ADMIN_EMAILS=admin@test.local
 ```
+(설치판처럼 '첫 계정 = 최고관리자'로 하려면 `NEXT_PUBLIC_LOCAL_MODE=true`, `LOCAL_MODE=1`을 추가합니다.)
 
 터미널 1:
 ```bash
@@ -70,56 +122,62 @@ npm run dev:emulator
 npm run dev
 ```
 
-에뮬레이터 모드에서는 이메일 인증 없이 `INITIAL_SUPER_ADMIN_EMAILS` 계정이 최고관리자가 됩니다(테스트 전용).
+> 클라우드(Firebase 실제 프로젝트·Vercel) 배포 설정은 이 버전에서 지원하지 않으며 문서에서 제외했습니다. 코드에는 Firebase SDK 경로가 남아 있지만 설치판은 항상 PC 안의 에뮬레이터에 연결합니다.
 
----
+## AI 서비스 설정 (유진GPT 등 OpenAI 호환 서비스)
 
-## Firebase 설정
-
-1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 생성.
-2. **Authentication** → 로그인 방법 → `이메일/비밀번호`, `Google` 사용 설정. 설정 → 승인된 도메인에 Vercel 도메인 추가.
-3. **Firestore Database** 생성(프로덕션 모드, 서울 `asia-northeast3` 권장).
-4. **Storage** 시작(필요 시 Blaze 요금제로 업그레이드 — 콘솔 안내 확인).
-5. 프로젝트 설정 → 일반 → 내 앱 → **웹 앱 추가** → 구성 값을 `NEXT_PUBLIC_FIREBASE_*`에 입력.
-6. 프로젝트 설정 → **서비스 계정** → 새 비공개 키 생성 → JSON의 `project_id`, `client_email`, `private_key`를
-   `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`에 입력
-   (줄바꿈은 `\n`으로, 전체를 큰따옴표로 감쌈). **이 키는 절대 커밋하거나 클라이언트에 노출하지 마세요.**
-7. 보안 규칙·인덱스 배포 (Firebase CLI 로그인 필요):
-
-```bash
-npx firebase login
-```
-
-```bash
-npx firebase use --add
-```
-
-```bash
-npx firebase deploy --only firestore:rules,firestore:indexes,storage
-```
-
-> 규칙을 배포하지 않으면 기본 규칙 때문에 앱이 동작하지 않거나, 반대로 테스트 모드 규칙이면 데이터가 노출될 수 있습니다. 반드시 저장소의 `firestore.rules`, `storage.rules`를 배포하세요.
-
-## OpenAI API 설정
-
-1. [OpenAI Platform](https://platform.openai.com)에서 API Key 발급, 결제 수단 등록, **사용 한도(Usage limits)** 설정 권장.
-2. 서버 환경변수 `OPENAI_API_KEY` 설정 (`NEXT_PUBLIC_` 접두사 금지).
-3. 모델명: `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`에 입력하거나 앱의 **환경설정 → AI 모델**에서 지정합니다.
-   `.env.example`의 값은 예시이므로 OpenAI 공식 문서에서 현재 지원 모델과 기능(예: 이미지 마스크 편집 지원 여부)을 확인하세요.
-4. **환경설정 → AI 비용 기준**에서 공식 요금표를 확인해 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
+1. 회사 IT 담당자에게 **API 키**(사내·호환 서비스라면 **API 주소**도)를 받습니다. 모델 이름은 앱에서 목록으로 고를 수 있습니다.
+   - **유진GPT** 키(`sk-br-`로 시작)는 키만 넣으면 됩니다. 앱이 주소 `https://api.bizrouter.ai/v1`(사내 '스마트 법규관리'와 같은 OpenAI 호환 주소)와 Chat Completions 방식을 자동으로 채웁니다. [빠른 설정] 버튼(유진GPT·OpenAI 공식·Google Gemini)은 주소·호출 방식만 채우고 모델명은 넣지 않습니다(`src/lib/ai/presets.ts`).
+   - 서비스가 모델 목록에 입출력 형식(`output_modalities`)을 알려 주면 텍스트·이미지 모델 칸에 맞는 모델만 보여 줍니다. 이미지 모델이 없으면 웹툰 컷은 직접 업로드하세요.
+   - OpenAI가 발급한 키(`sk-`로 시작)는 **주소를 비워 두면** OpenAI 공식 서버로 연결됩니다(호출 방식 Responses 권장).
+2. 앱의 **환경설정 → AI 모델 → AI 서비스 연결 (이 PC)**에서 주소·키를 넣고 [모델 목록 불러오기(무료)] → 모델 선택 → [연결 저장]. 다시 시작 없이 바로 적용되며 값은 `config.env`에 저장됩니다(최고관리자만, 키는 화면에 다시 표시되지 않음).
+   시작 메뉴 [설정 열기]로 `config.env`를 직접 고쳐도 됩니다(이 경우 앱 재시작 필요).
+   - `OPENAI_BASE_URL`: API 주소(예: `https://…/v1`). OpenAI를 직접 쓰면 비워 둡니다.
+   - `OPENAI_API_KEY`: API 키. **이 파일에만 넣고 채팅·메일 등에 붙여넣지 마세요.** 키는 앱 서버에서만 쓰이며 브라우저로 전달되지 않습니다.
+   - `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`: 모델 이름. 앱의 **환경설정 → AI 모델**에서도 바꿀 수 있습니다.
+3. **API 호출 방식**을 고릅니다. `config.env`의 `OPENAI_API_MODE` 또는 앱의 **환경설정 → AI 모델 → API 호출 방식**(앱 설정이 우선).
+   - `responses`(기본): OpenAI Responses API(`/responses`).
+   - `chat`: Chat Completions(`/chat/completions`). 사내 AI 서비스 등 OpenAI 호환 서비스 대부분이 지원합니다.
+   - chat 방식의 JSON 출력(`OPENAI_CHAT_JSON_MODE` 또는 **JSON 출력 방식**): `json_schema`(기본) → 지원하지 않아 400 오류가 나면 `json_object` → 그래도 안 되면 `prompt`(지시문에만 스키마를 넣음, 응답의 코드 블록 표시는 자동 제거). AI 결과는 항상 서버에서 형식을 검증하며, 형식이 맞지 않으면 저장하지 않고 오류를 표시합니다.
+   - 이미지 생성·수정은 방식과 관계없이 `/images/generations`, `/images/edits`를 사용합니다. 사내 서비스가 이를 지원하지 않으면 이미지 기능만 오류와 안내가 표시됩니다.
+4. **환경설정 → AI 비용 기준**에서 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
 5. **환경설정 → AI 모델 → 연결 테스트**로 실제 호출을 확인합니다(유료 1회, 확인 후 실행).
 
-## Vercel 배포
+### 웹툰 제작(2단계) 사용 시 참고
+- 모든 AI 호출(자료 분석·스토리·컷 이미지·부분 수정·캐릭터 이미지)은 실행 전 **예상 비용 확인 창**이 뜨며, 확인한 금액과 서버 계산이 다르거나 월 한도를 넘으면 서버에서 차단합니다.
+- 자료(사고경위서 등)는 브라우저에서 먼저 익명화되고, 사용자가 검토·동의한 익명화본만 서버·OpenAI로 전송됩니다. 원문은 저장하지 않습니다. 스캔 이미지(OCR)는 지원하지 않습니다.
+- 이미지 모델은 참조 이미지 입력(편집 API)과 **마스크 편집**을 지원해야 캐릭터 참조·부분 수정이 동작합니다. 사용하는 모델의 공식 문서에서 지원 여부를 확인하세요. 부분 수정 결과는 서버에서 선택 영역만 원본에 합성해 영역 밖 픽셀을 보존합니다.
+- 생성 이미지에는 글자를 넣지 않도록 지시하고, 말풍선·텍스트·로고는 편집기에서 레이어로 넣습니다. 회사 로고는 브랜드 관리에 등록한 원본 이미지를 그대로 사용합니다.
+- 생성 해상도로는 A4 300DPI 인쇄에 부족할 수 있어 출력 화면에 DPI와 경고를 표시합니다.
 
-1. GitHub 저장소를 Vercel에 Import (Framework: Next.js, 기본 빌드 명령 그대로).
-2. Project → Settings → **Environment Variables**에 `.env.example`의 값을 Production/Preview별로 입력.
-   - `NEXT_PUBLIC_USE_FIREBASE_EMULATOR`는 설정하지 않거나 `false`.
-   - `FIREBASE_*_EMULATOR_HOST` 변수는 **설정하지 않음**.
-3. 배포 후 도메인을 Firebase Authentication → 승인된 도메인에 추가.
-4. `https://<도메인>/api/health`에서 설정 상태(값은 노출되지 않음)를 확인.
-5. 환경변수 변경 시 재배포 필요(`NEXT_PUBLIC_*`는 빌드 시 번들에 포함됨).
+### 포스터·카드뉴스·게시자료(3단계) 사용 시 참고
+- AI 문구·이미지·게시글은 모두 **제안**으로 표시되고 [적용]을 눌러야 반영됩니다. AI 편집 패널도 수정안과 변경 내용을 먼저 보여 줍니다.
+- 관련 법령·사고 사례는 항상 '미검증'으로 표시되며 ZIP의 `laws_and_preventions.txt`에도 원문 확인 안내가 들어갑니다.
+- 회사 로고는 브랜드에 등록된 원본 파일을 그대로 넣고(비율 유지) AI 이미지 생성에는 사용하지 않습니다.
+- A3 포스터의 300DPI 출력(3508×4960px)은 템플릿·글자 기준이며, AI 생성 이미지 자체 해상도(최대 1536px)는 확대되어 인쇄 시 흐릴 수 있습니다.
+- 홈페이지 게시는 자동으로 하지 않습니다. ZIP·HTML·텍스트를 받아 직접 게시한 뒤 [게시 완료 기록]에 주소를 남기세요.
 
-> 회사 업무용 사용은 Vercel Hobby가 아닌 Pro 요금제 대상일 수 있습니다. 최신 약관을 확인하세요.
+### 안전보건 정보·기획·검토(4단계) 사용 시 참고
+- **법령 Open API(선택)**: [국가법령정보센터 OPEN API](https://open.law.go.kr)에서 사용 신청 → 승인 후 발급된 ID(OC)를 `config.env`의 `LAW_API_OC`에 입력하고 앱을 다시 시작합니다. 신청 시 이 PC의 공인 IP 등 요청 정보를 등록해야 하며, 등록 정보가 다르면 앱에 "안내 페이지를 반환했습니다" 오류와 해결 방법이 표시됩니다. 설정 전에는 법령 화면에 설정 안내가 뜨고 직접 등록만 가능합니다.
+- **정보 수집**: 자동 수집은 `INTEL_ALLOWED_HOSTS`(기본: law.go.kr, moel.go.kr, kosha.or.kr, data.go.kr, korea.kr, mois.go.kr, safekorea.go.kr)의 https RSS/Atom만, 사용자가 [지금 수집]을 누를 때만 실행됩니다. RSS가 없는 자료는 [URL 등록·자료 업로드]를 사용하세요(사이트 크롤링은 하지 않음).
+- 법령·사례는 출처와 검증 상태를 함께 저장합니다. '검증 완료'는 관리자·검토자만 지정할 수 있고, 제작자가 검증된 내용을 고치면 '재확인 필요'로 바뀝니다.
+- 사고경위서·기획 주제·검토 대상은 외부 AI 전송 전 익명화·확인 절차를 거치며, 서버에서 주민번호·연락처 등이 남아 있으면 전송을 차단합니다.
+- AI 검토 결과는 참고용이며 법적 적합성·안전성을 보증하지 않습니다. AI는 콘텐츠를 수정하지 않으며, 담당자가 제작 화면에서 직접 고친 뒤 처리 상태를 기록합니다.
+
+### 교육자료·TBM·퀴즈·전자책(5단계) 사용 시 참고
+- 추가 환경변수는 없습니다. AI 생성은 기존 `OPENAI_API_KEY`·텍스트 모델 설정을 사용하고, PPTX·DOCX·PDF·EPUB는 **브라우저에서** 만들어 서버 비용이 들지 않습니다.
+- AI 결과는 **제안**이며 [적용]해야 저장됩니다. AI는 법정 교육시간·교육내용 충족 여부를 확정하지 않으며, 교육자료는 [최종 검토] 5개 항목을 담당자가 확인해야 내려받을 수 있습니다(내용을 고치면 다시 검토).
+- 법령은 법령 DB의 '검증 완료' 조문과 정확히 일치할 때만 '검증'으로, 재해사례는 기본정보에서 고른 DB 사례만 'DB 사례'로 표시됩니다. 나머지는 '미검증'·'[가상 예시]'로 표시되니 원문을 확인하세요. 정확도를 높이려면 4단계 법령 DB에 관련 조문을 먼저 가져오세요.
+- 참고자료(사내자료·사고경위서)는 자동 익명화 후 사용자가 확인해야 적용되며, **원문은 저장되지 않습니다**.
+- PPTX·DOCX 글꼴은 Noto Sans KR입니다. 발표 PC에 글꼴이 없으면 대체 글꼴로 보이므로 [Google Fonts](https://fonts.google.com/noto/specimen/Noto+Sans+KR)에서 설치를 권장합니다.
+- 전자책은 출력할 때 수록 콘텐츠의 최신 내용을 불러옵니다. 이미지 중심 EPUB은 글자 검색·크기 조절이 되지 않으므로 필요하면 '텍스트 중심' 또는 '그림+글'을 선택하세요.
+
+### 운영 자동화(6단계)
+- 예약 작업·일정 알림은 실행기가 **앱이 켜져 있는 동안** 1시간마다(시작 1분 후 첫 실행) 처리합니다. 꺼져 있던 동안의 작업은 다음 실행 때 처리됩니다. 관리자는 [콘텐츠 캘린더·예약 → 예약 작업 → 지금 처리]로 바로 처리할 수도 있습니다.
+- 예약 작업은 **등록한 사람의 권한**으로 실행되며, 실행할 때마다 권한을 다시 확인합니다. 유료 작업은 등록 시 1회 예상 비용 동의와 1회 상한이 필요하고, 월 한도를 넘으면 실행되지 않습니다.
+- 예약된 법령 개정 확인은 원문을 바꾸지 않습니다. ‘재확인 필요’로 표시하고 관리자에게 알립니다.
+- PC 알림(Web Push)은 로컬 버전에서 설정하지 않습니다. 앱 안의 알림 목록은 사용할 수 있습니다.
+- 실제 OpenAI 비용 카드(`OPENAI_ADMIN_KEY`)는 OpenAI 조직 키 전용이라 사내 서비스에서는 표시되지 않습니다. 앱의 ‘예상 비용’은 그대로 동작합니다.
 
 ---
 
@@ -129,31 +187,35 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 |---|---|
 | `npm run dev` | 개발 서버 |
 | `npm run dev:emulator` | Firebase 에뮬레이터(auth·firestore·storage) |
+| `npm run build:local` | Windows 설치 파일(Setup.exe) 생성 (`--target=linux`, `--no-installer` 옵션) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
 | `npm run lint` / `npm run typecheck` | 정적 검사 |
 | `npm run test:unit` | 단위 테스트 |
 | `npm run test:rules` | Firestore·Storage 보안 규칙 테스트(에뮬레이터 자동 실행, Java 필요) |
 | `npm test` | 단위 + 규칙 테스트 |
-| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
+| `npm run test:e2e` | E2E(에뮬레이터 + dev 서버 + Chromium, 1~6단계. 2~6단계는 OpenAI·국가법령정보센터·RSS·OpenAI Costs·Web Push 모의 서버 사용·과금 없음. `E2E_ONLY=stage6`처럼 단계 지정). `playwright` 패키지와 Chromium이 필요: `npm i -D playwright && npx playwright install chromium` |
 
 ---
 
 ## 프로젝트 구조 요약
 
 ```
-src/app/(app)/*      인증 후 화면 (dashboard, projects, brands, settings, usage, [module])
+src/app/(app)/*      인증 후 화면 (dashboard, projects, webtoon, poster, cardnews, publishing, templates, osmu, accidents, laws, safety-rules, hazards, intel, planner, reviews, education, tbm, quiz, ebook, calendar, notifications, analytics, usage, …)
 src/app/api/*        서버 API (토큰·권한 검증)
-src/components/*     UI·레이아웃·공용 컴포넌트
-src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증
-src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이)
+src/components/*     UI·레이아웃·공용 컴포넌트, design/(공용 디자인 편집기·렌더러), content/(포스터·카드뉴스·게시자료 공용), education/(교육자료·TBM·퀴즈), ebook/(전자책)
+src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증, design/(템플릿·슬롯 채우기), content/(AI 스키마·게시 HTML), export/(PPTX·DOCX), ebook/(쪽 배치·EPUB)
+src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이, 법령 API, SSRF 방지 수집, 기획·검토, ops/(작업 큐·크론·알림·Web Push))
+local/               설치판 실행기(launcher.mjs)·설정 템플릿·NSIS 스크립트·사용자 안내서
+scripts/build-local.mjs  설치 파일 빌드 스크립트
 firestore.rules      Firestore 보안 규칙     storage.rules   Storage 보안 규칙
 tests/ e2e/          단위·규칙·E2E 테스트
 ```
 
 ## 보안 체크리스트
 
-- [ ] `firestore.rules`, `storage.rules` 배포 완료
-- [ ] 서비스 계정 키·OpenAI 키는 Vercel 환경변수에만 저장(저장소·클라이언트 노출 없음)
-- [ ] `INITIAL_SUPER_ADMIN_EMAILS` 설정 후 최초 관리자 로그인 확인
-- [ ] OpenAI 대시보드의 사용 한도 + 앱의 월 비용 한도 설정
-- [ ] Firebase Authentication 승인된 도메인 정리
+- [ ] AI API 키는 `config.env`에만 저장(채팅·메일·저장소에 붙여넣지 않기). PC 사용자 계정 외에는 접근하지 못하게 관리
+- [ ] 회사 AI 서비스 정책상 사내자료·사고경위서 전송이 허용되는지 확인(앱은 전송 전 익명화·확인 절차 제공)
+- [ ] 회사 AI 서비스 관리 화면의 사용 한도 + 앱의 월 비용 한도 설정
+- [ ] `LAW_API_OC` 사용 시 Open API 신청 정보(IP 등)와 PC 환경 일치 확인, 외부 수집 허용 도메인은 공식기관만
+- [ ] `data` 폴더 정기 백업(앱 종료 후 복사), PC 분실·공유 시 데이터 노출 주의(디스크 암호화 권장)
+- [ ] 이전 클라우드 배포를 쓰지 않으면 Vercel 프로젝트·Firebase 프로젝트를 직접 삭제(또는 서비스 계정 키 폐기)

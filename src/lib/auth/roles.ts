@@ -38,7 +38,17 @@ export type Permission =
   | "settings.manage"
   | "users.manage"
   | "usage.read"
-  | "audit.read";
+  | "audit.read"
+  /** 4단계: 재해사례·법령·안전수칙·위험요인·정보수집 등록·수정 */
+  | "knowledge.edit"
+  /** 4단계: 법령·재해사례 '검증 완료' 지정 */
+  | "knowledge.verify"
+  /** 4단계: AI 콘텐츠 검토 실행 */
+  | "review.run"
+  /** 6단계: 예약 작업 등록(본인 작업) */
+  | "schedule.create"
+  /** 6단계: 모든 예약 작업 관리·작업 큐 수동 처리·운영 상태 조회 */
+  | "ops.manage";
 
 const MATRIX: Record<Permission, readonly Role[]> = {
   "project.read": ["superAdmin", "contentManager", "creator", "reviewer", "viewer"],
@@ -56,6 +66,11 @@ const MATRIX: Record<Permission, readonly Role[]> = {
   "users.manage": ["superAdmin"],
   "usage.read": ["superAdmin", "contentManager"],
   "audit.read": ["superAdmin"],
+  "knowledge.edit": ["superAdmin", "contentManager", "creator"],
+  "knowledge.verify": ["superAdmin", "contentManager", "reviewer"],
+  "review.run": ["superAdmin", "contentManager", "creator", "reviewer"],
+  "schedule.create": ["superAdmin", "contentManager", "creator"],
+  "ops.manage": ["superAdmin", "contentManager"],
 };
 
 export function isRole(v: unknown): v is Role {

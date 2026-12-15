@@ -4,7 +4,7 @@ import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, type Auth } from "firebase/auth";
 import { initializeFirestore, getFirestore, connectFirestoreEmulator, type Firestore } from "firebase/firestore";
 import { getStorage, connectStorageEmulator, type FirebaseStorage } from "firebase/storage";
-import { firebaseConfig, useEmulator, missingFirebaseConfig } from "./config";
+import { firebaseConfig, useEmulator, missingFirebaseConfig, emulatorPorts } from "./config";
 
 interface Clients {
   app: FirebaseApp;
@@ -49,9 +49,9 @@ export function firebase(): Clients {
 
   if (useEmulator && !existing) {
     const host = process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_HOST || "127.0.0.1";
-    connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-    connectFirestoreEmulator(db, host, 8080);
-    connectStorageEmulator(storage, host, 9199);
+    connectAuthEmulator(auth, `http://${host}:${emulatorPorts.auth}`, { disableWarnings: true });
+    connectFirestoreEmulator(db, host, emulatorPorts.firestore);
+    connectStorageEmulator(storage, host, emulatorPorts.storage);
   }
 
   clients = { app, auth, db, storage };

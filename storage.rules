@@ -45,8 +45,22 @@ service firebase.storage {
       allow delete: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager']);
     }
 
-    // 프로젝트 자료(이미지·문서): 제작자 이상 (프로젝트 소유 여부는 2단계 업로드 API에서 추가 검증)
+    // 프로젝트 자료(이미지·문서): 프로젝트 소유 제작자 또는 관리자
+    function projectOwnerOrManager(orgId, projectId) {
+      return hasRole(['superAdmin', 'contentManager'])
+        || (hasRole(['creator'])
+            && firestore.exists(/databases/(default)/documents/projects/$(projectId))
+            && firestore.get(/databases/(default)/documents/projects/$(projectId)).data.orgId == orgId
+            && firestore.get(/databases/(default)/documents/projects/$(projectId)).data.ownerId == request.auth.uid);
+    }
     match /orgs/{orgId}/projects/{projectId}/{path=**} {
+      allow read: if inOrg(orgId);
+      allow create, update: if inOrg(orgId) && projectOwnerOrManager(orgId, projectId) && (isImage() || isDocument());
+      allow delete: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager']);
+    }
+
+    // 4단계 안전보건 정보 첨부(재해사례 사고경위서·수집 자료): 제작자 이상 등록, 삭제는 관리자
+    match /orgs/{orgId}/knowledge/{path=**} {
       allow read: if inOrg(orgId);
       allow create, update: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager', 'creator']) && (isImage() || isDocument());
       allow delete: if inOrg(orgId) && hasRole(['superAdmin', 'contentManager']);
