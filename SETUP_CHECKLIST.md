@@ -23,7 +23,8 @@
 - [ ] 회사 AI 서비스가 지원하는 형식 확인: Responses API(`/v1/responses`)면 기본값 그대로, Chat Completions(`/v1/chat/completions`)만 지원하면 `OPENAI_API_MODE=chat`(또는 앱 [환경설정 → AI 모델 → API 호출 방식])
 - [ ] chat 방식에서 연결 테스트는 되는데 AI 분석·생성이 400 오류면 `OPENAI_CHAT_JSON_MODE`를 `json_object` → `prompt` 순으로 바꿔 보기
 - [ ] 회사 서비스가 이미지 생성(`/v1/images/generations`)·편집(`/v1/images/edits`)을 지원하는지 확인(미지원이면 웹툰·포스터 이미지 기능만 사용 불가)
-- [ ] 앱 **환경설정 → AI 모델 → AI 서비스 연결 (이 PC)**: 주소·API 키 입력 → [모델 목록 불러오기(무료)] → 텍스트·이미지 모델 선택 → [연결 저장] (바로 적용, `config.env`에 저장)
+- [ ] OpenAI 키(`sk-`로 시작)면 주소는 비워 둠(OpenAI 공식 서버, 회사 OpenAI 계정에 요금 청구). 사내·호환 서비스 키면 그 서비스의 API 주소 필요
+- [ ] 앱 **환경설정 → AI 모델 → AI 서비스 연결 (이 PC)**: (필요 시 주소)·API 키 입력 → [모델 목록 불러오기(무료)] → 텍스트·이미지 모델 선택 → [연결 저장] (바로 적용, `config.env`에 저장)
   - 또는 시작 메뉴 [설정 열기]로 `config.env`에 `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`, `OPENAI_API_MODE` 직접 입력 후 앱 재시작
   - **API 키는 이 화면이나 파일에만 넣고 채팅·메일·메신저에 붙여넣지 않기**
 - [ ] 이미지 모델이 참조 이미지 입력·마스크 편집을 지원하는지 확인(웹툰 부분 수정에 필요). 지원하지 않으면 해당 기능에 오류와 안내가 표시됨

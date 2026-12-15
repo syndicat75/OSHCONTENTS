@@ -221,8 +221,8 @@ async function callTextApi(api: OpenAI, apiMode: AiApiMode, chatJsonMode: ChatJs
             : opts.input,
         },
       ],
-      // OpenAI 호환 서비스 다수가 max_tokens를 지원한다(OpenAI 신규 추론 모델은 Responses 방식 사용 권장)
-      max_tokens: opts.maxOutputTokens,
+      // OpenAI 공식 서버는 max_completion_tokens(신규 모델은 max_tokens 거부), 호환 서비스 다수는 max_tokens만 지원
+      ...(process.env.OPENAI_BASE_URL ? { max_tokens: opts.maxOutputTokens } : { max_completion_tokens: opts.maxOutputTokens }),
       ...(js
         ? chatJsonMode === "json_schema"
           ? { response_format: { type: "json_schema" as const, json_schema: { name: js.name, schema: js.schema, strict: true } } }
