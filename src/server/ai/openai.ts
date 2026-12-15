@@ -48,7 +48,7 @@ export function openAiErrorHint(status: number | undefined, apiMode?: AiApiMode)
     : status === 404
       ? apiMode === "responses"
         ? "모델명이 올바른지 확인하세요. 사내 AI 서비스라면 Responses API(/responses)를 지원하지 않을 수 있습니다 — [환경설정 → AI 모델 → API 호출 방식]을 'Chat Completions'로 바꿔 보세요. 주소(OPENAI_BASE_URL) 끝의 /v1 여부도 확인하세요."
-        : "모델명과 주소(OPENAI_BASE_URL, 보통 /v1로 끝남)가 올바른지 확인하세요."
+        : "모델명과 주소가 올바른지 확인하세요. 모델이 없어졌다는 메시지면 [AI 서비스 연결]에서 [모델 목록 불러오기]로 다른(더 새) 모델을 고르세요."
       : status === 400
         ? apiMode === "chat"
           ? "모델이 이 요청 형식을 지원하는지 확인하세요. 구조화 출력 오류라면 [환경설정 → AI 모델 → JSON 출력 방식]을 'JSON 모드' 또는 '지시문만'으로 바꿔 보세요. 이미지 입력은 비전 지원 모델에서만 됩니다."

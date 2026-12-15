@@ -19,7 +19,8 @@
 ---
 
 ## 2. AI 서비스 (유진GPT 등 OpenAI 호환 서비스)
-- [ ] 회사 IT 담당자에게 **API 주소(Base URL), API 키, 텍스트·이미지 모델 이름** 받기
+- [ ] **유진GPT**: 회사 메일로 받은 API 키(`sk-br-`로 시작)만 있으면 됩니다. 앱 [AI 서비스 연결 (이 PC)]에 키를 넣으면 주소(`https://api.bizrouter.ai/v1`, 사내 '스마트 법규관리'와 같은 주소)와 Chat Completions 방식이 자동으로 들어갑니다([빠른 설정 → 유진GPT] 버튼도 같음)
+- [ ] 그 밖의 사내·호환 서비스: IT 담당자에게 **API 주소(Base URL)와 API 키** 받기(모델은 앱에서 목록으로 선택)
 - [ ] 회사 AI 서비스가 지원하는 형식 확인: Responses API(`/v1/responses`)면 기본값 그대로, Chat Completions(`/v1/chat/completions`)만 지원하면 `OPENAI_API_MODE=chat`(또는 앱 [환경설정 → AI 모델 → API 호출 방식])
 - [ ] chat 방식에서 연결 테스트는 되는데 AI 분석·생성이 400 오류면 `OPENAI_CHAT_JSON_MODE`를 `json_object` → `prompt` 순으로 바꿔 보기
 - [ ] 회사 서비스가 이미지 생성(`/v1/images/generations`)·편집(`/v1/images/edits`)을 지원하는지 확인(미지원이면 웹툰·포스터 이미지 기능만 사용 불가)

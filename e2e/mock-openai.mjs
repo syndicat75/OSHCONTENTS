@@ -98,7 +98,7 @@ export function startMockOpenAI(port = 3199) {
       if (req.method === "GET" && req.url === "/v1/models") {
         log.push({ path: req.url, auth: req.headers.authorization ? "set" : "none" });
         if (req.headers.authorization !== "Bearer test-key" && !process.env.MOCK_ANY_KEY) return send(401, { error: { message: "mock: invalid api key" } });
-        return send(200, { object: "list", data: ["mock-text-1", "mock-image-1"].map((id) => ({ id, object: "model", created: 0, owned_by: "mock" })) });
+        return send(200, { object: "list", data: [["mock-text-1", "text"], ["mock-image-1", "image"]].map(([id, out]) => ({ id, object: "model", created: 0, owned_by: "mock", input_modalities: ["text"], output_modalities: [out] })) });
       }
       if (req.method === "POST" && req.url === "/v1/chat/completions") {
         const j = JSON.parse(body.toString("utf8"));

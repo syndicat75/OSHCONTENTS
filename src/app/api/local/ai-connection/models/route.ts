@@ -26,11 +26,20 @@ export const POST = handler(async (req: Request) => {
   try {
     const api = new OpenAI({ apiKey, baseURL, timeout: 15_000, maxRetries: 0 });
     const ids: string[] = [];
+    const text = new Set<string>();
+    const image = new Set<string>();
     for await (const m of api.models.list()) {
-      if (typeof m?.id === "string") ids.push(m.id);
+      if (typeof m?.id !== "string") continue;
+      ids.push(m.id);
+      // 일부 서비스(유진GPT 등)는 output_modalities로 모델 종류를 알려 준다. 없으면 구분하지 않음
+      const out = (m as unknown as { output_modalities?: unknown }).output_modalities;
+      if (Array.isArray(out)) {
+        if (out.includes("text")) text.add(m.id);
+        if (out.includes("image")) image.add(m.id);
+      }
       if (ids.length >= 500) break;
     }
-    return NextResponse.json({ models: [...new Set(ids)].sort() });
+    return NextResponse.json({ models: [...new Set(ids)].sort(), textModels: [...text].sort(), imageModels: [...image].sort() });
   } catch (e) {
     const status = (e as { status?: number }).status;
     const message = e instanceof Error ? e.message : String(e);
