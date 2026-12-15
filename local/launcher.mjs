@@ -344,6 +344,8 @@ async function start() {
     FIRESTORE_EMULATOR_HOST: `127.0.0.1:${PORTS.firestore}`,
     FIREBASE_STORAGE_EMULATOR_HOST: `127.0.0.1:${PORTS.storage}`,
     CRON_SECRET: secrets.cronSecret,
+    // 앱 화면 [환경설정 → AI 모델 → AI 서비스 연결]이 저장할 설정 파일 위치
+    SCS_CONFIG_FILE: P.config,
   };
   // 사용자 설정(AI 서비스 주소·키·모델 등). 앱 내부 연결값은 덮어쓰지 못하게 한다.
   const PROTECTED = new Set(Object.keys(appEnv).filter((k) => k !== "NODE_ENV"));
@@ -358,7 +360,7 @@ async function start() {
   }
   const url = `http://127.0.0.1:${APP_PORT}`;
   log(`준비 완료: ${url}  (브라우저가 열리지 않으면 이 주소를 직접 여세요)`);
-  if (!cfg.OPENAI_API_KEY) log("안내: AI 기능을 쓰려면 설정 파일에 AI 서비스 주소·키·모델을 입력한 뒤 앱을 다시 시작하세요.");
+  if (!cfg.OPENAI_API_KEY) log("안내: AI 기능을 쓰려면 앱의 [환경설정 → AI 모델 → AI 서비스 연결]에서 주소와 API 키를 입력하세요.");
   openPath(url);
 
   // 3) 자동 저장·예약 작업

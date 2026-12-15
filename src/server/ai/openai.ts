@@ -11,6 +11,7 @@ import { estimateTokens, textCostUsd } from "@/lib/ai/cost";
 import type { Session } from "../auth";
 
 let client: OpenAI | null = null;
+let clientSig = "";
 
 export function isOpenAiConfigured() {
   return Boolean(process.env.OPENAI_API_KEY);
@@ -23,11 +24,14 @@ export function openai(): OpenAI {
       "OPENAI_NOT_CONFIGURED",
       "OpenAI API Key가 설정되지 않았습니다.",
       process.env.LOCAL_MODE === "1"
-        ? "시작 메뉴 [설정 열기]로 config.env를 열어 OPENAI_BASE_URL(사내 AI 서비스 주소)·OPENAI_API_KEY·OPENAI_TEXT_MODEL을 입력하고 앱을 다시 시작하세요."
+        ? "최고관리자가 [환경설정 → AI 모델 → AI 서비스 연결]에서 AI 서비스 주소와 API 키를 입력하고 모델을 골라 저장하세요."
         : "서버 환경변수 OPENAI_API_KEY를 설정하세요(.env.local 등 서버 환경변수). 클라이언트에는 절대 노출하지 마세요.",
     );
   }
-  if (!client) {
+  // 로컬 설치판은 화면에서 주소·키를 바꾸면 다시 시작하지 않고 적용되므로 값이 바뀌면 새로 만든다
+  const sig = `${process.env.OPENAI_BASE_URL ?? ""}\n${process.env.OPENAI_API_KEY}`;
+  if (!client || clientSig !== sig) {
+    clientSig = sig;
     client = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
       organization: process.env.OPENAI_ORG_ID || undefined,

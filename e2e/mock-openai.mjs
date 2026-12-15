@@ -2,6 +2,7 @@
  * E2E 전용 OpenAI API 모의 서버 (실제 과금·외부 전송 없음).
  * 앱은 OPENAI_BASE_URL 환경변수로 이 서버를 바라본다. 운영 환경에서는 사용하지 않는다.
  *  - POST /v1/responses           : JSON Schema 이름(source_analysis / webtoon_story / 3단계 콘텐츠(mock-content.mjs) / 기타)에 맞는 응답
+ *  - GET  /v1/models              : 모델 목록(키 test-key만 허용)
  *  - POST /v1/chat/completions    : Chat Completions 방식(같은 응답 내용, 스키마 이름은 response_format 또는 지시문에서 추출)
  *  - POST /v1/images/generations  : 파란색 PNG
  *  - POST /v1/images/edits        : 마스크가 있으면 빨간색(부분 수정), 없으면 초록색(참조 기반 생성)
@@ -93,6 +94,11 @@ export function startMockOpenAI(port = 3199) {
         log.push({ path: req.url, schema, input, images });
         const out = outputFor(schema, input);
         return send(200, responseBody(j.model, out ? JSON.stringify(out) : "연결 성공"));
+      }
+      if (req.method === "GET" && req.url === "/v1/models") {
+        log.push({ path: req.url, auth: req.headers.authorization ? "set" : "none" });
+        if (req.headers.authorization !== "Bearer test-key" && !process.env.MOCK_ANY_KEY) return send(401, { error: { message: "mock: invalid api key" } });
+        return send(200, { object: "list", data: ["mock-text-1", "mock-image-1"].map((id) => ({ id, object: "model", created: 0, owned_by: "mock" })) });
       }
       if (req.method === "POST" && req.url === "/v1/chat/completions") {
         const j = JSON.parse(body.toString("utf8"));

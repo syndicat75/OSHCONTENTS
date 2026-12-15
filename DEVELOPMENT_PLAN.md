@@ -737,6 +737,7 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 저장소 | Firebase Emulator Suite(auth·firestore·storage), 프로젝트 ID `demo-scs-local`(demo- 접두사 = 실제 클라우드 연결 불가), 포트 19099·18080·18081·19199·14400·14500 |
 | 앱 | Next.js standalone 빌드(`LOCAL_BUILD=1`), `NEXT_PUBLIC_LOCAL_MODE=true`, 포트 3939(설정 가능) |
 | 첫 관리자 | `LOCAL_MODE=1` + 에뮬레이터일 때만, 저장소에 최고관리자가 없으면 첫 가입자를 최고관리자로 지정(서버 `/api/me`에서 판단) |
+| AI 연결 화면 | [환경설정 → AI 모델 → AI 서비스 연결 (이 PC)] (최고관리자, 로컬 설치판만): 주소·키·방식 입력, `GET /models`로 모델 목록 조회(생성 비용 없음), 저장 시 `config.env` 갱신 + 즉시 적용(재시작 불필요). 키는 응답에 포함하지 않음(설정 여부만), 감사 로그에는 키 변경 여부만 기록 |
 | 설정 | `%LOCALAPPDATA%\SafetyContentStudio\config.env` — AI 주소·키·모델(유진GPT 등 OpenAI 호환), `LAW_API_OC`, 포트, 자동 저장 주기. 실행기 내부 값(포트·에뮬레이터·CRON_SECRET 등)은 덮어쓸 수 없음 |
 | 설치 파일 | `npm run build:local` → NSIS 설치 마법사(사용자 권한 설치, 한국어, 바로가기·제거 프로그램, 제거 시 데이터 삭제 여부 확인(기본: 보존)). Windows용 Node.js 24와 Java 21(Temurin JRE) 포함, 약 195MB |
 
@@ -758,5 +759,6 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 | 실제 Windows 10/11에서 설치·실행·제거 | ⬜ 미검증(이 개발 환경에 Windows 없음) — SETUP_CHECKLIST §6 |
 | Chat Completions 방식: 환경설정 전환, 3가지 JSON 출력 방식으로 자료 분석, 기본값 복원 | ✅ E2E(2단계, 모의 서버) |
 | `OPENAI_API_MODE=chat`, `OPENAI_CHAT_JSON_MODE=prompt`로 3~5단계 E2E 전체(포스터·카드뉴스·재해사례·법령·기획·검토(이미지 입력)·교육자료·TBM·퀴즈·전자책) | ✅ 59/59 |
+| 설치판(Linux 스테이지)에서 화면으로 AI 연결: 잘못된 키 안내 → 모델 목록 → 저장 → 즉시 Chat Completions 적용 → 연결 테스트 성공, 키 미노출, 재시작 후 유지 | ✅ Playwright + 모의 서버 |
 | 사내 AI 서비스(유진GPT) 실제 호출 | ⬜ 미검증(연결 정보 없음) |
 
