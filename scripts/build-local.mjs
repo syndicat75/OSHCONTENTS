@@ -78,6 +78,19 @@ for (const f of fs.readdirSync(app)) if (f.startsWith(".env")) fs.rmSync(path.jo
 // 이미지 최적화(sharp)는 사용하지 않으므로 플랫폼별 네이티브 파일 제거
 fs.rmSync(path.join(app, "node_modules", "@img"), { recursive: true, force: true });
 fs.rmSync(path.join(app, "node_modules", "sharp"), { recursive: true, force: true });
+// 빌드 결과에 프로젝트 파일(이전 빌드 결과물·테스트 등)이 섞였는지 점검: 섞이면 설치 파일이 수백 MB 커진다
+{
+  const expected = new Set([".next", "node_modules", "public", "server.js", "package.json"]);
+  const extra = fs.readdirSync(app).filter((f) => !expected.has(f));
+  if (extra.length) console.warn(`  주의: 앱 폴더에 예상하지 못한 항목: ${extra.join(", ")}`);
+  const sizeOf = (p) => { const st = fs.lstatSync(p); return st.isDirectory() ? fs.readdirSync(p).reduce((n, f) => n + sizeOf(path.join(p, f)), 0) : st.size; };
+  const mb = sizeOf(app) / 1024 / 1024;
+  console.log(`  앱 크기: ${mb.toFixed(0)} MB`);
+  if (mb > 300) {
+    console.error(`앱 폴더가 ${mb.toFixed(0)} MB로 비정상적으로 큽니다(보통 100 MB 미만). next.config.ts의 outputFileTracingExcludes와 서버 코드의 동적 파일 경로를 확인하세요.`);
+    process.exit(1);
+  }
+}
 fs.writeFileSync(path.join(app, "local-build.json"), JSON.stringify({ projectId: PROJECT_ID, ports: PORTS, version: PKG.version, builtAt: new Date().toISOString() }, null, 2));
 
 // 2) 로컬 저장소(Firebase 에뮬레이터 CLI·규칙·에뮬레이터 실행 파일)

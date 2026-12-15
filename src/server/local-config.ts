@@ -36,10 +36,11 @@ export function writeAiConnection(values: Partial<Record<AiConnectionKey, string
   for (const v of Object.values(values)) {
     if (v !== undefined && /[\r\n]/.test(v)) throw new ApiError(400, "INVALID_VALUE", "값에 줄바꿈을 넣을 수 없습니다.");
   }
-  const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  // turbopackIgnore: 실행 시점의 경로이므로 빌드 시 파일 추적 대상에서 제외
+  const before = fs.existsSync(/* turbopackIgnore: true */ file) ? fs.readFileSync(/* turbopackIgnore: true */ file, "utf8") : "";
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, updateEnvText(before, values), { encoding: "utf8", mode: 0o600 });
-  fs.renameSync(tmp, file);
+  fs.writeFileSync(/* turbopackIgnore: true */ tmp, updateEnvText(before, values), { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(/* turbopackIgnore: true */ tmp, /* turbopackIgnore: true */ file);
   // 다시 시작하지 않아도 바로 적용
   for (const [k, v] of Object.entries(values)) {
     if (v === undefined) continue;
