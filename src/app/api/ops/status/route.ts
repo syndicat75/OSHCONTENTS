@@ -22,6 +22,7 @@ export const GET = handler(async (req: Request) => {
     cron: {
       secretConfigured: (process.env.CRON_SECRET ?? "").length >= 16,
       onVercel: Boolean(process.env.VERCEL),
+      localScheduler: process.env.LOCAL_MODE === "1",
       vercelEnv: process.env.VERCEL_ENV ?? null,
       schedule: CRON_SCHEDULE,
       lastCronAt: iso(c.lastCronAt),

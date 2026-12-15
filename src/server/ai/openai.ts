@@ -20,7 +20,9 @@ export function openai(): OpenAI {
       503,
       "OPENAI_NOT_CONFIGURED",
       "OpenAI API Key가 설정되지 않았습니다.",
-      "서버 환경변수 OPENAI_API_KEY를 설정하세요(Vercel → Settings → Environment Variables). 클라이언트에는 절대 노출하지 마세요.",
+      process.env.LOCAL_MODE === "1"
+        ? "시작 메뉴 [설정 열기]로 config.env를 열어 OPENAI_BASE_URL(사내 AI 서비스 주소)·OPENAI_API_KEY·OPENAI_TEXT_MODEL을 입력하고 앱을 다시 시작하세요."
+        : "서버 환경변수 OPENAI_API_KEY를 설정하세요(.env.local 등 서버 환경변수). 클라이언트에는 절대 노출하지 마세요.",
     );
   }
   if (!client) {

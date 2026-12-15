@@ -13,6 +13,7 @@ import {
 } from "firebase/auth";
 import { BookImage, GraduationCap, Image as ImageIcon, Loader2, ShieldCheck, Siren } from "lucide-react";
 import { firebase } from "@/lib/firebase/client";
+import { localMode } from "@/lib/firebase/config";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { describeError, notifySuccess } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
@@ -68,11 +69,16 @@ export function LoginView() {
           await cred.user.getIdToken(true);
           await auth.refreshProfile().catch(() => undefined);
         }
-        try {
-          await sendEmailVerification(cred.user);
-          notifySuccess("가입되었습니다.", "인증 메일을 확인해 주세요. 신규 계정은 '일반 열람자' 권한으로 시작합니다.");
-        } catch {
-          notifySuccess("가입되었습니다.");
+        if (localMode) {
+          // 로컬 전용 모드: 메일을 보내지 않는다(외부 전송 없음)
+          notifySuccess("가입되었습니다.", "이 PC에서 처음 만든 계정은 최고관리자가 됩니다.");
+        } else {
+          try {
+            await sendEmailVerification(cred.user);
+            notifySuccess("가입되었습니다.", "인증 메일을 확인해 주세요. 신규 계정은 '일반 열람자' 권한으로 시작합니다.");
+          } catch {
+            notifySuccess("가입되었습니다.");
+          }
         }
       }
     });
@@ -171,13 +177,22 @@ export function LoginView() {
               </form>
             </TabsContent>
           </Tabs>
-          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-            <div className="h-px flex-1 bg-border" /> 또는 <div className="h-px flex-1 bg-border" />
-          </div>
-          <Button variant="outline" className="w-full" onClick={onGoogle} disabled={busy}>
-            Google 계정으로 계속하기
-          </Button>
-          {mode === "signin" && (
+          {localMode ? (
+            <div className="mt-5 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground" data-testid="local-mode-notice">
+              <p className="font-medium text-foreground">로컬 전용 모드</p>
+              <p className="mt-1">계정과 모든 데이터는 이 PC에만 저장되며 외부 서버로 올라가지 않습니다(AI 호출 제외). 처음이면 [회원가입]으로 계정을 만드세요. 이 PC에서 처음 만든 계정이 최고관리자가 됩니다.</p>
+            </div>
+          ) : (
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="h-px flex-1 bg-border" /> 또는 <div className="h-px flex-1 bg-border" />
+              </div>
+              <Button variant="outline" className="w-full" onClick={onGoogle} disabled={busy}>
+                Google 계정으로 계속하기
+              </Button>
+            </>
+          )}
+          {mode === "signin" && !localMode && (
             <button type="button" className="mt-4 w-full text-center text-xs text-muted-foreground hover:underline cursor-pointer" onClick={onReset}>
               비밀번호를 잊으셨나요?
             </button>

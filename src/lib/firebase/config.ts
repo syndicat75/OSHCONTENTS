@@ -14,6 +14,16 @@ export const firebaseConfig = {
 
 export const useEmulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true";
 
+/** 로컬 전용 모드(개인 PC 설치판): 모든 데이터는 이 PC의 로컬 에뮬레이터에만 저장된다. */
+export const localMode = process.env.NEXT_PUBLIC_LOCAL_MODE === "true";
+
+/** 로컬 에뮬레이터 포트(빌드 시 고정). 기본값은 개발·테스트용 포트. */
+export const emulatorPorts = {
+  auth: Number(process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_AUTH_PORT || 9099),
+  firestore: Number(process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_FIRESTORE_PORT || 8080),
+  storage: Number(process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_STORAGE_PORT || 9199),
+};
+
 export function missingFirebaseConfig(): string[] {
   const map: Record<string, string> = {
     NEXT_PUBLIC_FIREBASE_API_KEY: firebaseConfig.apiKey,

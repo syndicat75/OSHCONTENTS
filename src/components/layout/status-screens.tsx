@@ -32,10 +32,10 @@ export function SetupRequired({ missing }: { missing: string[] }) {
         </ul>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Firebase 콘솔에서 웹 앱을 등록하고 구성 값을 복사합니다.</li>
-          <li>로컬은 <code>.env.local</code>, 배포는 Vercel 프로젝트 환경변수에 입력합니다.</li>
-          <li>환경변수 변경 후 개발 서버를 재시작하거나 Vercel에서 재배포합니다.</li>
+          <li>개발 환경은 <code>.env.local</code>에 입력합니다(설치판은 빌드 시 자동 설정되므로 이 화면이 보이면 설치 파일을 다시 만드세요).</li>
+          <li>환경변수 변경 후 개발 서버를 재시작합니다.</li>
         </ol>
-        <p className="mt-4 text-xs text-muted-foreground">자세한 절차는 저장소의 README.md → &ldquo;Firebase 설정&rdquo;을 참고하세요.</p>
+        <p className="mt-4 text-xs text-muted-foreground">자세한 절차는 저장소의 README.md → &ldquo;개발 환경에서 실행&rdquo;을 참고하세요.</p>
       </div>
     </div>
   );

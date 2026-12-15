@@ -1,11 +1,14 @@
 # SAFETY CONTENT STUDIO · AI 안전보건 콘텐츠 통합 제작소
 
-산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 웹앱에서 수행하는 AI 기반 콘텐츠 통합 제작 플랫폼입니다.
+산업안전보건 콘텐츠의 **기획 → 제작 → 편집 → 검토 → 저장 → 배포자료 준비**를 하나의 앱에서 수행하는 AI 기반 콘텐츠 통합 제작 도구입니다.
 
-- 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase (Auth / Firestore / Storage) · OpenAI API · Recharts · Vercel · PWA
+> **로컬 전용(개인 PC) 버전입니다.** Windows 10/11 PC에 설치 마법사(Setup.exe)로 설치하며, 계정·프로젝트·이미지 등 모든 데이터는 그 PC에만 저장됩니다. 클라우드(Vercel·Firebase 프로젝트)는 사용하지 않습니다. 결과물(PPTX·DOCX·PDF·이미지 등)은 앱에서 내려받아 별도로 관리합니다.
+
+- 기술 스택: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui 스타일 컴포넌트 · Firebase Emulator Suite(Auth / Firestore / Storage, PC 안에서만 실행) · OpenAI 호환 API(유진GPT 등) · Recharts · NSIS 설치 마법사
 - 현재 상태: **1단계(기본 시스템)·2단계(웹툰)·3단계(포스터·카드뉴스·템플릿·홈페이지 게시자료·원소스 멀티유즈)·4단계(재해사례·법령·안전수칙·위험요인·정보수집·AI 기획·AI 검토)·5단계(교육자료·TBM·퀴즈·전자책)·6단계(캘린더·예약 제작·알림·승인·통계·비용 관리) 완료** — 상세 현황은 [DEVELOPMENT_PLAN.md §12](DEVELOPMENT_PLAN.md#12-구현-현황-기능별-완료미완료테스트)
 - 전체 설계(아키텍처·DB·API·비용·단계 계획·제약사항·테스트 계획): [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
-- **운영 전 관리자가 해야 할 설정·확인 목록**: [SETUP_CHECKLIST.md](SETUP_CHECKLIST.md)
+- **설치·설정·확인 목록**: [SETUP_CHECKLIST.md](SETUP_CHECKLIST.md)
+- 설치판 사용자 안내서(설치 폴더의 README.txt): [local/README-LOCAL.txt](local/README-LOCAL.txt)
 
 > ⚠️ AI가 생성하거나 검토한 결과는 법적 적합성이나 안전성을 보증하지 않습니다. 모든 콘텐츠는 사용자의 최종 검토를 거쳐 확정합니다.
 
@@ -57,27 +60,45 @@
 
 ---
 
-## 빠른 시작 (로컬)
+## 설치 파일 만들기 (관리자·개발자)
 
-요구사항: Node.js 20.9+ (22 권장), npm. 에뮬레이터 사용 시 Java 21+.
+설치 파일은 저장소에 포함하지 않습니다(용량 약 200MB). 아래 명령으로 직접 만듭니다. Linux(또는 WSL)에서 Node.js 22+, Java 21+, `makensis`(NSIS)가 필요하며, 빌드 중 인터넷에서 Windows용 Node.js(nodejs.org)와 Java 런타임(Eclipse Temurin, github.com)을 내려받습니다.
 
 ```bash
 npm install
 ```
 
 ```bash
-cp .env.example .env.local
+npx firebase emulators:exec --only auth,firestore,storage --project demo-scs-local "echo ok"
 ```
-
-`.env.local`을 채운 뒤(아래 Firebase/OpenAI 설정 참고):
+(위 명령은 에뮬레이터 실행 파일을 미리 받아 두기 위한 1회 작업입니다.)
 
 ```bash
-npm run dev
+npm run build:local
 ```
 
-http://localhost:3000 접속 → 회원가입. `INITIAL_SUPER_ADMIN_EMAILS`에 등록한 이메일은 **이메일 인증 후 다시 로그인**하면 최고관리자가 됩니다(Google 로그인은 즉시).
+결과: `dist/local/SafetyContentStudio-Setup-<버전>.exe`. 설치 파일에는 Node.js·Java 런타임·Firebase 에뮬레이터·앱이 모두 들어 있어, 설치할 PC에는 별도 프로그램이 필요 없습니다.
 
-### Firebase 없이 로컬 에뮬레이터로 실행
+- `--target=linux`: Linux용 실행 폴더만 만듭니다(검증용, 설치 파일 없음). 실행: `node dist/local/stage-linux/launcher/launcher.mjs`
+- `--no-installer`: Windows용 폴더(`dist/local/stage-win32`)까지만 만들고 Setup.exe는 만들지 않습니다.
+
+## 설치판의 동작 방식
+
+- 바탕화면 아이콘 → 실행기(`local/launcher.mjs`)가 PC 안에서 저장소(Firebase 에뮬레이터)와 앱 서버를 시작하고 브라우저로 `http://127.0.0.1:3939`를 엽니다. **127.0.0.1에만 열리므로 같은 네트워크의 다른 PC에서는 접속할 수 없습니다.**
+- 데이터: `%LOCALAPPDATA%\SafetyContentStudio\data` — `current`(최신), `prev`(직전). 앱이 켜져 있는 동안 5분마다, 그리고 종료할 때 저장합니다.
+- 설정: `%LOCALAPPDATA%\SafetyContentStudio\config.env` (시작 메뉴 [설정 열기]). AI 서비스 주소·키·모델 등. 변경 후 앱 재시작.
+- **이 PC에서 처음 만든 계정이 최고관리자**가 됩니다(서버가 저장소에 최고관리자가 없을 때만 지정). 이후 계정은 일반 권한으로 시작하며 관리자가 권한을 줍니다.
+- 이메일 인증·Google 로그인·비밀번호 재설정 메일은 로컬 버전에서 사용하지 않습니다.
+- 예약 작업(일정 알림·비용 경고 등)은 실행기가 앱이 켜져 있는 동안 1시간마다 처리합니다.
+- 설치 파일은 코드 서명이 없어 Windows SmartScreen 경고가 나올 수 있습니다([추가 정보] → [실행]).
+
+## 개발 환경에서 실행
+
+요구사항: Node.js 22+, npm, Java 21+.
+
+```bash
+npm install
+```
 
 `.env.local`:
 ```
@@ -89,6 +110,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199
 INITIAL_SUPER_ADMIN_EMAILS=admin@test.local
 ```
+(설치판처럼 '첫 계정 = 최고관리자'로 하려면 `NEXT_PUBLIC_LOCAL_MODE=true`, `LOCAL_MODE=1`을 추가합니다.)
 
 터미널 1:
 ```bash
@@ -100,45 +122,18 @@ npm run dev:emulator
 npm run dev
 ```
 
-에뮬레이터 모드에서는 이메일 인증 없이 `INITIAL_SUPER_ADMIN_EMAILS` 계정이 최고관리자가 됩니다(테스트 전용).
+> 클라우드(Firebase 실제 프로젝트·Vercel) 배포 설정은 이 버전에서 지원하지 않으며 문서에서 제외했습니다. 코드에는 Firebase SDK 경로가 남아 있지만 설치판은 항상 PC 안의 에뮬레이터에 연결합니다.
 
----
+## AI 서비스 설정 (유진GPT 등 OpenAI 호환 서비스)
 
-## Firebase 설정
-
-1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 생성.
-2. **Authentication** → 로그인 방법 → `이메일/비밀번호`, `Google` 사용 설정. 설정 → 승인된 도메인에 Vercel 도메인 추가.
-3. **Firestore Database** 생성(프로덕션 모드, 서울 `asia-northeast3` 권장).
-4. **Storage** 시작(필요 시 Blaze 요금제로 업그레이드 — 콘솔 안내 확인).
-5. 프로젝트 설정 → 일반 → 내 앱 → **웹 앱 추가** → 구성 값을 `NEXT_PUBLIC_FIREBASE_*`에 입력.
-6. 프로젝트 설정 → **서비스 계정** → 새 비공개 키 생성 → JSON의 `project_id`, `client_email`, `private_key`를
-   `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`에 입력
-   (줄바꿈은 `\n`으로, 전체를 큰따옴표로 감쌈). **이 키는 절대 커밋하거나 클라이언트에 노출하지 마세요.**
-7. 보안 규칙·인덱스 배포 (Firebase CLI 로그인 필요):
-
-```bash
-npx firebase login
-```
-
-```bash
-npx firebase use --add
-```
-
-```bash
-npx firebase deploy --only firestore:rules,firestore:indexes,storage
-```
-
-> 규칙을 배포하지 않으면 기본 규칙 때문에 앱이 동작하지 않거나, 반대로 테스트 모드 규칙이면 데이터가 노출될 수 있습니다. 반드시 저장소의 `firestore.rules`, `storage.rules`를 배포하세요.
-
-## OpenAI API 설정
-
-1. [OpenAI Platform](https://platform.openai.com)에서 API Key 발급, 결제 수단 등록, **사용 한도(Usage limits)** 설정 권장.
-2. 서버 환경변수 `OPENAI_API_KEY` 설정 (`NEXT_PUBLIC_` 접두사 금지).
-3. 모델명: `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`에 입력하거나 앱의 **환경설정 → AI 모델**에서 지정합니다.
-   `.env.example`의 값은 예시이므로 OpenAI 공식 문서에서 현재 지원 모델과 기능(예: 이미지 마스크 편집 지원 여부)을 확인하세요.
-4. **환경설정 → AI 비용 기준**에서 공식 요금표를 확인해 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
+1. 회사 IT 담당자에게 **API 주소, API 키, 사용할 모델 이름**을 받습니다.
+2. 시작 메뉴 [설정 열기]로 `config.env`를 열어 입력하고 앱을 다시 시작합니다.
+   - `OPENAI_BASE_URL`: API 주소(예: `https://…/v1`). OpenAI를 직접 쓰면 비워 둡니다.
+   - `OPENAI_API_KEY`: API 키. **이 파일에만 넣고 채팅·메일 등에 붙여넣지 마세요.** 키는 앱 서버에서만 쓰이며 브라우저로 전달되지 않습니다.
+   - `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`: 모델 이름. 앱의 **환경설정 → AI 모델**에서도 바꿀 수 있습니다.
+3. 앱은 OpenAI **Responses API**(`/responses`) 형식으로 호출합니다. 회사 서비스가 Chat Completions(`/chat/completions`)만 지원하면 연결 테스트가 실패합니다 — 이 경우 호환 모드 추가가 필요합니다.
+4. **환경설정 → AI 비용 기준**에서 단가를 입력하고 "확인했습니다"를 켭니다(기본 단가는 예시값).
 5. **환경설정 → AI 모델 → 연결 테스트**로 실제 호출을 확인합니다(유료 1회, 확인 후 실행).
-6. (선택) `OPENAI_BASE_URL`: 사내 프록시 등 호환 엔드포인트를 쓸 때만 지정합니다.
 
 ### 웹툰 제작(2단계) 사용 시 참고
 - 모든 AI 호출(자료 분석·스토리·컷 이미지·부분 수정·캐릭터 이미지)은 실행 전 **예상 비용 확인 창**이 뜨며, 확인한 금액과 서버 계산이 다르거나 월 한도를 넘으면 서버에서 차단합니다.
@@ -155,7 +150,7 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 - 홈페이지 게시는 자동으로 하지 않습니다. ZIP·HTML·텍스트를 받아 직접 게시한 뒤 [게시 완료 기록]에 주소를 남기세요.
 
 ### 안전보건 정보·기획·검토(4단계) 사용 시 참고
-- **법령 Open API(선택)**: [국가법령정보센터 OPEN API](https://open.law.go.kr)에서 사용 신청 → 승인 후 발급된 ID(OC)를 서버 환경변수 `LAW_API_OC`에 입력하고 재배포합니다. 신청 시 서버 도메인(예: Vercel 도메인)을 등록해야 하며, 등록 정보가 다르면 앱에 "안내 페이지를 반환했습니다" 오류와 해결 방법이 표시됩니다. 설정 전에는 법령 화면에 설정 안내가 뜨고 직접 등록만 가능합니다.
+- **법령 Open API(선택)**: [국가법령정보센터 OPEN API](https://open.law.go.kr)에서 사용 신청 → 승인 후 발급된 ID(OC)를 `config.env`의 `LAW_API_OC`에 입력하고 앱을 다시 시작합니다. 신청 시 이 PC의 공인 IP 등 요청 정보를 등록해야 하며, 등록 정보가 다르면 앱에 "안내 페이지를 반환했습니다" 오류와 해결 방법이 표시됩니다. 설정 전에는 법령 화면에 설정 안내가 뜨고 직접 등록만 가능합니다.
 - **정보 수집**: 자동 수집은 `INTEL_ALLOWED_HOSTS`(기본: law.go.kr, moel.go.kr, kosha.or.kr, data.go.kr, korea.kr, mois.go.kr, safekorea.go.kr)의 https RSS/Atom만, 사용자가 [지금 수집]을 누를 때만 실행됩니다. RSS가 없는 자료는 [URL 등록·자료 업로드]를 사용하세요(사이트 크롤링은 하지 않음).
 - 법령·사례는 출처와 검증 상태를 함께 저장합니다. '검증 완료'는 관리자·검토자만 지정할 수 있고, 제작자가 검증된 내용을 고치면 '재확인 필요'로 바뀝니다.
 - 사고경위서·기획 주제·검토 대상은 외부 AI 전송 전 익명화·확인 절차를 거치며, 서버에서 주민번호·연락처 등이 남아 있으면 전송을 차단합니다.
@@ -169,43 +164,12 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 - PPTX·DOCX 글꼴은 Noto Sans KR입니다. 발표 PC에 글꼴이 없으면 대체 글꼴로 보이므로 [Google Fonts](https://fonts.google.com/noto/specimen/Noto+Sans+KR)에서 설치를 권장합니다.
 - 전자책은 출력할 때 수록 콘텐츠의 최신 내용을 불러옵니다. 이미지 중심 EPUB은 글자 검색·크기 조절이 되지 않으므로 필요하면 '텍스트 중심' 또는 '그림+글'을 선택하세요.
 
-### 운영 자동화(6단계) 설정
-모두 **선택**입니다. 설정하지 않으면 해당 기능 화면에 필요한 설정이 안내되고, 나머지 기능은 그대로 동작합니다.
-
-1. **예약 작업·일정 알림 자동 실행(Vercel Cron)**
-   - 긴 임의 문자열을 만들어 Vercel 환경변수 `CRON_SECRET`에 넣고 재배포합니다(16자 이상). 예: `openssl rand -hex 32`
-   - `vercel.json`에 크론(`/api/cron/tick`, 매일 00:00 UTC = **09:00 KST**)이 등록되어 있어 배포 시 자동 적용됩니다.
-   - **Hobby 요금제는 하루 1회만** 실행되고 시각 오차가 최대 1시간입니다. 그래서 알림·예약 작업이 최대 하루 늦을 수 있습니다. **Pro 요금제**라면 `vercel.json`의 `schedule`을 `*/10 * * * *`(10분마다) 등으로 바꿀 수 있습니다. 요금은 Vercel 요금표에서 확인하세요.
-   - 크론 없이도 관리자가 [콘텐츠 캘린더·예약 → 예약 작업 → 지금 처리]로 바로 처리할 수 있습니다. 각 예약 작업에는 [지금 실행]도 있습니다.
-2. **Web Push**
-   - 키 생성:
-     ```bash
-     npx web-push generate-vapid-keys
-     ```
-   - 생성된 키를 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`에 넣습니다. `VAPID_SUBJECT`에는 `mailto:관리자메일`을 넣습니다. 개인키는 비밀입니다.
-   - 사용자는 [알림 → 이 기기에서 알림 받기]에서 허용합니다. HTTPS 배포 주소에서만 동작합니다.
-   - **iPhone·iPad**(iOS 16.4+)는 Safari [공유 → 홈 화면에 추가]로 설치한 앱에서만 알림을 받을 수 있습니다.
-3. **실제 OpenAI 비용 표시(선택)**
-   - OpenAI 조직 설정 → Admin keys에서 관리자 키를 발급해 `OPENAI_ADMIN_KEY`에 넣습니다. 일반 API 키로는 조회되지 않습니다.
-   - 이 금액은 조직 전체(다른 앱 포함)의 실제 청구 기준입니다. 앱 화면의 ‘예상 비용’과 구분해 표시됩니다.
-4. **Firestore 인덱스 배포**: 6단계에서 작업 큐·알림·승인 이력 인덱스가 추가되었습니다.
-   ```bash
-   firebase deploy --only firestore:rules,firestore:indexes
-   ```
+### 운영 자동화(6단계)
+- 예약 작업·일정 알림은 실행기가 **앱이 켜져 있는 동안** 1시간마다(시작 1분 후 첫 실행) 처리합니다. 꺼져 있던 동안의 작업은 다음 실행 때 처리됩니다. 관리자는 [콘텐츠 캘린더·예약 → 예약 작업 → 지금 처리]로 바로 처리할 수도 있습니다.
 - 예약 작업은 **등록한 사람의 권한**으로 실행되며, 실행할 때마다 권한을 다시 확인합니다. 유료 작업은 등록 시 1회 예상 비용 동의와 1회 상한이 필요하고, 월 한도를 넘으면 실행되지 않습니다.
-- 예약된 법령 개정 확인은 원문을 바꾸지 않습니다. ‘재확인 필요’로 표시하고 관리자에게 알립니다. 프로젝트 상태는 [검토 및 승인] 패널에서만 바꿉니다(이력·알림 기록).
-
-## Vercel 배포
-
-1. GitHub 저장소를 Vercel에 Import (Framework: Next.js, 기본 빌드 명령 그대로).
-2. Project → Settings → **Environment Variables**에 `.env.example`의 값을 Production/Preview별로 입력.
-   - `NEXT_PUBLIC_USE_FIREBASE_EMULATOR`는 설정하지 않거나 `false`.
-   - `FIREBASE_*_EMULATOR_HOST` 변수는 **설정하지 않음**.
-3. 배포 후 도메인을 Firebase Authentication → 승인된 도메인에 추가.
-4. `https://<도메인>/api/health`에서 설정 상태(값은 노출되지 않음)를 확인.
-5. 환경변수 변경 시 재배포 필요(`NEXT_PUBLIC_*`는 빌드 시 번들에 포함됨).
-
-> 회사 업무용 사용은 Vercel Hobby가 아닌 Pro 요금제 대상일 수 있습니다. 최신 약관을 확인하세요.
+- 예약된 법령 개정 확인은 원문을 바꾸지 않습니다. ‘재확인 필요’로 표시하고 관리자에게 알립니다.
+- PC 알림(Web Push)은 로컬 버전에서 설정하지 않습니다. 앱 안의 알림 목록은 사용할 수 있습니다.
+- 실제 OpenAI 비용 카드(`OPENAI_ADMIN_KEY`)는 OpenAI 조직 키 전용이라 사내 서비스에서는 표시되지 않습니다. 앱의 ‘예상 비용’은 그대로 동작합니다.
 
 ---
 
@@ -215,6 +179,7 @@ npx firebase deploy --only firestore:rules,firestore:indexes,storage
 |---|---|
 | `npm run dev` | 개발 서버 |
 | `npm run dev:emulator` | Firebase 에뮬레이터(auth·firestore·storage) |
+| `npm run build:local` | Windows 설치 파일(Setup.exe) 생성 (`--target=linux`, `--no-installer` 옵션) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
 | `npm run lint` / `npm run typecheck` | 정적 검사 |
 | `npm run test:unit` | 단위 테스트 |
@@ -232,17 +197,17 @@ src/app/api/*        서버 API (토큰·권한 검증)
 src/components/*     UI·레이아웃·공용 컴포넌트, design/(공용 디자인 편집기·렌더러), content/(포스터·카드뉴스·게시자료 공용), education/(교육자료·TBM·퀴즈), ebook/(전자책)
 src/lib/*            권한 매트릭스, 메뉴, 데이터 계층, 도메인 상수, 검증, design/(템플릿·슬롯 채우기), content/(AI 스키마·게시 HTML), export/(PPTX·DOCX), ebook/(쪽 배치·EPUB)
 src/server/*         서버 전용(Admin SDK, 인증, 감사 로그, AI 게이트웨이, 법령 API, SSRF 방지 수집, 기획·검토, ops/(작업 큐·크론·알림·Web Push))
-vercel.json          Vercel Cron(매일 09:00 KST)
+local/               설치판 실행기(launcher.mjs)·설정 템플릿·NSIS 스크립트·사용자 안내서
+scripts/build-local.mjs  설치 파일 빌드 스크립트
 firestore.rules      Firestore 보안 규칙     storage.rules   Storage 보안 규칙
 tests/ e2e/          단위·규칙·E2E 테스트
 ```
 
 ## 보안 체크리스트
 
-- [ ] `firestore.rules`, `storage.rules` 배포 완료
-- [ ] 서비스 계정 키·OpenAI 키는 Vercel 환경변수에만 저장(저장소·클라이언트 노출 없음)
-- [ ] `INITIAL_SUPER_ADMIN_EMAILS` 설정 후 최초 관리자 로그인 확인
-- [ ] OpenAI 대시보드의 사용 한도 + 앱의 월 비용 한도 설정
-- [ ] (4단계) `LAW_API_OC` 설정 시 Open API 신청 정보(도메인·IP)와 서버 일치 확인, `INTEL_ALLOWED_HOSTS`는 공식기관 도메인만
-- [ ] Firebase Authentication 승인된 도메인 정리
-- [ ] (6단계) `CRON_SECRET`(16자 이상)·`VAPID_PRIVATE_KEY`·`OPENAI_ADMIN_KEY`는 비밀 환경변수로만 저장, Firestore 인덱스 배포
+- [ ] AI API 키는 `config.env`에만 저장(채팅·메일·저장소에 붙여넣지 않기). PC 사용자 계정 외에는 접근하지 못하게 관리
+- [ ] 회사 AI 서비스 정책상 사내자료·사고경위서 전송이 허용되는지 확인(앱은 전송 전 익명화·확인 절차 제공)
+- [ ] 회사 AI 서비스 관리 화면의 사용 한도 + 앱의 월 비용 한도 설정
+- [ ] `LAW_API_OC` 사용 시 Open API 신청 정보(IP 등)와 PC 환경 일치 확인, 외부 수집 허용 도메인은 공식기관만
+- [ ] `data` 폴더 정기 백업(앱 종료 후 복사), PC 분실·공유 시 데이터 노출 주의(디스크 암호화 권장)
+- [ ] 이전 클라우드 배포를 쓰지 않으면 Vercel 프로젝트·Firebase 프로젝트를 직접 삭제(또는 서비스 계정 키 폐기)

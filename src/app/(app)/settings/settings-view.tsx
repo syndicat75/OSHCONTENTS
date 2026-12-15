@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { localMode } from "@/lib/firebase/config";
 
 export function SettingsView() {
   const { can } = useSession();
@@ -357,7 +358,9 @@ function AiTab({ admin }: { admin: boolean }) {
               </div>
               {!status.openaiConfigured && (
                 <p className="rounded-md bg-warning/15 p-2 text-xs">
-                  OPENAI_API_KEY 서버 환경변수가 없어 AI 기능이 동작하지 않습니다. 설정 방법은 README.md의 &lsquo;OpenAI API 설정&rsquo;을 참고하세요.
+                  {localMode
+                    ? "AI 서비스 키가 설정되지 않아 AI 기능이 동작하지 않습니다. 시작 메뉴 [설정 열기]로 config.env에 OPENAI_BASE_URL·OPENAI_API_KEY·OPENAI_TEXT_MODEL을 입력하고 앱을 다시 시작하세요."
+                    : "OPENAI_API_KEY 서버 환경변수가 없어 AI 기능이 동작하지 않습니다. 설정 방법은 README.md의 ‘AI 서비스 설정’을 참고하세요."}
                 </p>
               )}
               {admin && (

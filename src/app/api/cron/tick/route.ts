@@ -16,7 +16,7 @@ function authorized(req: Request): boolean {
 }
 
 /**
- * 서버 스케줄러 진입점(Vercel Cron → vercel.json).
+ * 서버 스케줄러 진입점(로컬 설치판: 실행기가 1시간마다 호출).
  * 예약 작업 생성·작업 실행·일정 알림·비용 경고를 처리한다. CRON_SECRET으로만 호출 가능.
  */
 export const GET = handler(async (req: Request) => {

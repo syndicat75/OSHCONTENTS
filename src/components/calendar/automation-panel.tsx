@@ -20,7 +20,7 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { ScheduleDialog, emptySchedule, scheduleToInput } from "./schedule-dialog";
 
 interface OpsStatus {
-  cron: { secretConfigured: boolean; onVercel: boolean; vercelEnv: string | null; schedule: { expression: string; description: string }; lastCronAt: string | null; lastRunAt: string | null; lastSource: string | null; lastResult: { enqueued: number; jobs: number; reminders: number; budgetWarnings: number; errors: string[]; durationMs: number } | null };
+  cron: { secretConfigured: boolean; onVercel: boolean; localScheduler?: boolean; vercelEnv: string | null; schedule: { expression: string; description: string }; lastCronAt: string | null; lastRunAt: string | null; lastSource: string | null; lastResult: { enqueued: number; jobs: number; reminders: number; budgetWarnings: number; errors: string[]; durationMs: number } | null };
   push: { configured: boolean };
   openaiCosts: { configured: boolean };
   queue: { pending: number; failed: number };
@@ -38,13 +38,15 @@ function OpsStatusCard({ status, reload }: { status: OpsStatus | null; reload: (
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><Server className="size-4" /> 서버 스케줄러 상태</CardTitle>
         <CardDescription>
-          Vercel Cron이 <code>/api/cron/tick</code>을 호출하면 예약 작업 생성 → 작업 실행 → 일정 알림 → 비용 경고를 처리합니다. 기본 주기: {c.schedule.description}(vercel.json).
+          {c.localScheduler
+            ? <>앱 실행기가 켜져 있는 동안 1시간마다 <code>/api/cron/tick</code>을 호출해 예약 작업 생성 → 작업 실행 → 일정 알림 → 비용 경고를 처리합니다. 앱이 꺼져 있던 동안의 작업은 다음 실행 때 처리됩니다.</>
+            : <>스케줄러가 <code>/api/cron/tick</code>을 호출하면 예약 작업 생성 → 작업 실행 → 일정 알림 → 비용 경고를 처리합니다. 기본 주기: {c.schedule.description}.</>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         <div className="flex flex-wrap gap-2">
           <Badge variant={c.secretConfigured ? "success" : "warning"}>CRON_SECRET {c.secretConfigured ? "설정됨" : "미설정"}</Badge>
-          <Badge variant={c.onVercel ? "success" : "secondary"}>{c.onVercel ? `Vercel(${c.vercelEnv ?? "-"})` : "Vercel 외 환경(크론 자동 호출 없음)"}</Badge>
+          <Badge variant={c.onVercel || c.localScheduler ? "success" : "secondary"}>{c.localScheduler ? "로컬 실행기(1시간마다)" : c.onVercel ? `Vercel(${c.vercelEnv ?? "-"})` : "외부 스케줄러 없음"}</Badge>
           <Badge variant={status.push.configured ? "success" : "warning"}>Web Push {status.push.configured ? "설정됨" : "미설정"}</Badge>
           <Badge variant="outline">대기 {status.queue.pending} · 실패 {status.queue.failed}</Badge>
         </div>
@@ -53,7 +55,7 @@ function OpsStatusCard({ status, reload }: { status: OpsStatus | null; reload: (
           {c.lastResult && ` · 작업 생성 ${c.lastResult.enqueued} · 실행 ${c.lastResult.jobs} · 알림 ${c.lastResult.reminders}`}
           {c.lastResult?.errors?.length ? ` · 오류: ${c.lastResult.errors.join(" / ")}` : ""}
         </p>
-        {!c.secretConfigured && <p className="text-xs text-warning-foreground">자동 실행을 쓰려면 Vercel 환경변수 CRON_SECRET(16자 이상)을 설정하고 다시 배포하세요. 설정 전에는 관리자가 [지금 처리]로 수동 실행할 수 있습니다.</p>}
+        {!c.secretConfigured && <p className="text-xs text-warning-foreground">자동 실행을 쓰려면 서버 환경변수 CRON_SECRET(16자 이상)을 설정하고 서버를 다시 시작하세요. 설정 전에는 관리자가 [지금 처리]로 수동 실행할 수 있습니다.</p>}
         {can("ops.manage") && (
           <Button
             size="sm"

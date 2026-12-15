@@ -52,3 +52,6 @@ ui-debug.log*
 # tests
 /test-results/
 /playwright-report/
+
+# 로컬 설치판 빌드 결과
+/dist
