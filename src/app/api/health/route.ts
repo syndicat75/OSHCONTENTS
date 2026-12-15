@@ -74,11 +74,16 @@ async function deepCheck(): Promise<{ module?: CheckResult; credential: CheckRes
 export async function GET(req: Request) {
   await connection();
   const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-  const adminMissing = emulator
-    ? []
-    : ["FIREBASE_ADMIN_PROJECT_ID", "FIREBASE_ADMIN_CLIENT_EMAIL", "FIREBASE_ADMIN_PRIVATE_KEY"].filter((k) => !process.env[k]);
   const clientProject = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const adminProject = process.env.FIREBASE_ADMIN_PROJECT_ID;
+  // 서버(firebase-admin.ts)와 같은 기준: FIREBASE_ADMIN_PROJECT_ID가 없으면 웹 설정의 프로젝트 ID를 사용
+  const adminMissing = emulator
+    ? []
+    : [
+        !(adminProject || clientProject) && "FIREBASE_ADMIN_PROJECT_ID",
+        !process.env.FIREBASE_ADMIN_CLIENT_EMAIL && "FIREBASE_ADMIN_CLIENT_EMAIL",
+        !process.env.FIREBASE_ADMIN_PRIVATE_KEY && "FIREBASE_ADMIN_PRIVATE_KEY",
+      ].filter((k): k is string => Boolean(k));
   const key = process.env.FIREBASE_ADMIN_PRIVATE_KEY ?? "";
   const wantCheck = new URL(req.url).searchParams.get("check") === "1";
   return NextResponse.json({
@@ -91,6 +96,8 @@ export async function GET(req: Request) {
       missing: adminMissing,
       // 웹 설정과 서버 설정이 같은 Firebase 프로젝트인지(값은 노출하지 않음)
       sameProjectAsClient: clientProject && adminProject ? clientProject === adminProject : null,
+      // FIREBASE_ADMIN_PROJECT_ID 없이 웹 설정의 프로젝트 ID를 대신 사용 중인지
+      projectIdFromClientConfig: !adminProject && Boolean(clientProject),
       // 비공개 키 형식 점검(값은 노출하지 않음)
       privateKeyLooksValid: key ? /-----BEGIN PRIVATE KEY-----/.test(key.replace(/\\n/g, "\n")) && /-----END PRIVATE KEY-----/.test(key) : null,
       privateKeyHasQuotes: key ? /^["']|["']$/.test(key.trim()) : null,
