@@ -44,7 +44,7 @@ async function deepCheck(): Promise<{ module?: CheckResult; credential: CheckRes
         ok: false,
         code: "SERVER_MODULE_LOAD_FAILED",
         message: `서버가 Firebase Admin 라이브러리를 불러오지 못했습니다(Node.js ${process.version}).`,
-        hint: "Vercel → Settings → Build and Deployment → Node.js Version을 24.x로 바꾸고 재배포하세요(package.json engines에도 24.x로 지정됨).",
+        hint: "Vercel → 프로젝트 → Logs에서 [health] firebase-admin load failed 오류 내용을 확인하세요. ERR_REQUIRE_ESM이면 package.json overrides(jwks-rsa → jose 5)가 배포에 반영됐는지 확인하세요.",
       },
       credential: skipped,
       firestore: skipped,

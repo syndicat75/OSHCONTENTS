@@ -106,7 +106,7 @@ Firebase 로그인은 되었지만 서버가 사용자 정보를 확인하지 �
 | Firestore에 접근할 권한이 없습니다 | 다른 프로젝트의 서비스 계정, Firestore API 비활성 | 같은 프로젝트의 서비스 계정 사용, Firestore 생성 후 몇 분 대기 |
 | 웹 앱과 서버가 서로 다른 Firebase 프로젝트 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` ≠ `FIREBASE_ADMIN_PROJECT_ID` | 같은 프로젝트 값으로 맞추고 재배포 |
 | 서버 함수가 비정상 종료되었습니다 (500, FUNCTION_INVOCATION_FAILED) / 요청 실패 (500) | 서버 함수가 앱 코드 밖에서 중단됨 | 아래 `/api/health?check=1` 결과와 Vercel → 프로젝트 → **Logs**의 해당 시각 오류 확인 |
-| 요청 실패 (500), Vercel Logs에 `ERR_REQUIRE_ESM` / `Failed to load external module firebase-admin` | Vercel의 Node.js 버전이 낮음(Firebase Admin은 Node.js 22.12 이상 필요) | Vercel → Settings → Build and Deployment → **Node.js Version 24.x** 선택 후 재배포(package.json `engines`에도 24.x 지정) |
+| 요청 실패 (500), Vercel Logs에 `ERR_REQUIRE_ESM` / `Failed to load external module firebase-admin` | Vercel 함수 실행 환경이 ESM 전용 패키지(jose 6)를 `require()`로 불러오지 못함 | 코드에서 해결됨(package.json `overrides`로 jwks-rsa의 jose를 5.x로 고정). Node.js Version은 24.x 유지 |
 | 서버 응답 시간이 초과되었습니다 (504) | 서버가 Firebase에 연결하지 못함 | 서비스 계정 값·Firestore 생성 여부 확인 |
 
 **서버 연결 직접 점검:** 배포 주소 뒤에 `/api/health?check=1`을 열면 서버가 실제로 Firebase에 인증·접속되는지 점검합니다(값은 표시되지 않음).
