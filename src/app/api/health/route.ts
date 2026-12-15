@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { missingFirebaseConfig } from "@/lib/firebase/config";
-import { adminApp, adminDb, AdminNotConfiguredError } from "@/server/firebase-admin";
 import { classifyInfraError } from "@/lib/infra-errors";
 
 interface CheckResult {
@@ -19,7 +18,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 function describe(e: unknown): CheckResult {
-  if (e instanceof AdminNotConfiguredError) {
+  if (e instanceof Error && e.name === "AdminNotConfiguredError") {
     return { ok: false, code: "SERVER_NOT_CONFIGURED", message: e.message, hint: "Vercel 환경변수에 Firebase Admin 서비스 계정 값을 넣고 재배포하세요." };
   }
   if ((e as { code?: unknown })?.code === "TIMEOUT") {
@@ -32,7 +31,26 @@ function describe(e: unknown): CheckResult {
 }
 
 /** 실제 연결 점검: 서비스 계정 인증(액세스 토큰 발급) → Firestore 읽기 1회. 원본 오류 내용은 응답에 싣지 않는다. */
-async function deepCheck(): Promise<{ credential: CheckResult; firestore: CheckResult }> {
+async function deepCheck(): Promise<{ module?: CheckResult; credential: CheckResult; firestore: CheckResult }> {
+  // Firebase Admin 라이브러리를 여기서만 불러온다: 불러오기에 실패해도 이 점검 페이지는 응답하도록
+  let mod: typeof import("@/server/firebase-admin");
+  try {
+    mod = await import("@/server/firebase-admin");
+  } catch (e) {
+    console.error("[health] firebase-admin load failed", e);
+    const skipped = { ok: false, code: "SKIPPED", message: "서버 라이브러리를 불러오지 못해 점검하지 않았습니다." };
+    return {
+      module: {
+        ok: false,
+        code: "SERVER_MODULE_LOAD_FAILED",
+        message: `서버가 Firebase Admin 라이브러리를 불러오지 못했습니다(Node.js ${process.version}).`,
+        hint: "Vercel → Settings → Build and Deployment → Node.js Version을 24.x로 바꾸고 재배포하세요(package.json engines에도 24.x로 지정됨).",
+      },
+      credential: skipped,
+      firestore: skipped,
+    };
+  }
+  const { adminApp, adminDb } = mod;
   let credential: CheckResult;
   try {
     const cred = adminApp().options.credential;
@@ -66,6 +84,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     ok: true,
     emulator,
+    nodeVersion: process.version,
     firebaseClient: { configured: missingFirebaseConfig().length === 0, missing: missingFirebaseConfig() },
     firebaseAdmin: {
       configured: adminMissing.length === 0,

@@ -18,6 +18,9 @@
 - [ ] 프로젝트 설정 → 내 앱 → 웹 앱 추가 → 구성 값 6개 확인
 - [ ] 프로젝트 설정 → 서비스 계정 → 새 비공개 키(JSON) 발급 — **절대 커밋하거나 공유하지 않기**
 
+### Vercel 프로젝트 설정
+- [ ] Settings → Build and Deployment → **Node.js Version: 24.x** (낮으면 로그인 시 `요청 실패 (500)`. package.json `engines`로도 지정됨)
+
 ### Vercel 환경변수 (Production·Preview 모두 입력 후 재배포)
 - [ ] `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`
 - [ ] `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`
@@ -103,6 +106,7 @@ Firebase 로그인은 되었지만 서버가 사용자 정보를 확인하지 �
 | Firestore에 접근할 권한이 없습니다 | 다른 프로젝트의 서비스 계정, Firestore API 비활성 | 같은 프로젝트의 서비스 계정 사용, Firestore 생성 후 몇 분 대기 |
 | 웹 앱과 서버가 서로 다른 Firebase 프로젝트 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` ≠ `FIREBASE_ADMIN_PROJECT_ID` | 같은 프로젝트 값으로 맞추고 재배포 |
 | 서버 함수가 비정상 종료되었습니다 (500, FUNCTION_INVOCATION_FAILED) / 요청 실패 (500) | 서버 함수가 앱 코드 밖에서 중단됨 | 아래 `/api/health?check=1` 결과와 Vercel → 프로젝트 → **Logs**의 해당 시각 오류 확인 |
+| 요청 실패 (500), Vercel Logs에 `ERR_REQUIRE_ESM` / `Failed to load external module firebase-admin` | Vercel의 Node.js 버전이 낮음(Firebase Admin은 Node.js 22.12 이상 필요) | Vercel → Settings → Build and Deployment → **Node.js Version 24.x** 선택 후 재배포(package.json `engines`에도 24.x 지정) |
 | 서버 응답 시간이 초과되었습니다 (504) | 서버가 Firebase에 연결하지 못함 | 서비스 계정 값·Firestore 생성 여부 확인 |
 
 **서버 연결 직접 점검:** 배포 주소 뒤에 `/api/health?check=1`을 열면 서버가 실제로 Firebase에 인증·접속되는지 점검합니다(값은 표시되지 않음).

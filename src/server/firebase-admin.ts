@@ -9,6 +9,7 @@ let app: App | null = null;
 export class AdminNotConfiguredError extends Error {
   constructor(public missing: string[]) {
     super(`서버 Firebase Admin 설정이 없습니다: ${missing.join(", ")}`);
+    this.name = "AdminNotConfiguredError";
   }
 }
 
