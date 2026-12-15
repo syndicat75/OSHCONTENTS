@@ -748,6 +748,8 @@ CRUD 성격의 프로젝트·버전·브랜드 작업은 Firestore 클라이언�
 - 코드 서명이 없어 SmartScreen 경고가 나올 수 있다.
 - AI 텍스트 호출은 Responses API(기본) 또는 Chat Completions(`OPENAI_API_MODE=chat`, 관리자 설정 우선) 중 선택한다. Chat Completions의 JSON 출력은 json_schema / json_object / prompt(지시문만, 코드 블록 자동 제거) 중 선택하며, 결과는 항상 서버에서 스키마 검증한다. 이미지는 `/images/*` 엔드포인트만 지원한다.
 - 기존 클라우드 데이터는 자동 이전되지 않는다.
+- 로컬 저장소(Firebase Auth 에뮬레이터)는 비밀번호를 암호화하지 않고 내보내기 파일(`data/*/auth_export/accounts.json`)에 저장한다. 다른 곳에서 쓰지 않는 비밀번호를 쓰도록 로그인 화면·안내서에 표시했다.
+- 로그인 유지 정보(갱신 토큰)는 재시작 시 보관되지 않는다. 앱 재시작 후 이전 로그인이 무효이면 오류 화면 대신 자동 로그아웃 후 "다시 로그인" 안내를 표시한다(설치판으로 재현·확인).
 
 ### 검증
 | 항목 | 결과 |

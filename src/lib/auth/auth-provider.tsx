@@ -14,6 +14,11 @@ import { describeError } from "@/lib/notify";
 import { can, type Permission } from "./roles";
 import type { UserProfile } from "@/lib/domain/types";
 
+/** 저장된 로그인 정보가 더 이상 유효하지 않은 경우(로컬 설치판 재시작 후 등): 오류 화면 대신 로그아웃 후 다시 로그인 안내 */
+// INVALID_TOKEN: 서버(/api/me)가 토큰을 거부(401) — 로그인 저장소가 다시 시작되어 이전 로그인이 무효가 된 경우
+const STALE_SESSION_CODES = new Set(["auth/invalid-refresh-token", "auth/user-token-expired", "auth/user-not-found", "auth/invalid-user-token", "INVALID_TOKEN"]);
+export const SESSION_EXPIRED_FLAG = "scs-session-expired";
+
 interface AuthState {
   status: "loading" | "unconfigured" | "signedOut" | "signedIn" | "error";
   user: User | null;
@@ -77,6 +82,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStatus("signedIn");
       } catch (e) {
         bootstrapped.current = null;
+        const code = (e as { code?: unknown })?.code;
+        if (typeof code === "string" && STALE_SESSION_CODES.has(code)) {
+          try {
+            sessionStorage.setItem(SESSION_EXPIRED_FLAG, "1");
+          } catch {
+            /* 저장소를 쓸 수 없어도 로그아웃은 진행 */
+          }
+          await fbSignOut(fb.auth).catch(() => undefined);
+          return; // onIdTokenChanged(null) → 로그인 화면
+        }
         const d = describeError(e);
         setError(d.message);
         setErrorHint(d.hint ?? null);
